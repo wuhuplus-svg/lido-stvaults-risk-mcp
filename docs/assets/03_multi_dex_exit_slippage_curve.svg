@@ -1,27 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 380" width="880" height="380" font-family="Inter,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 380" width="900" height="380" font-family="Inter,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
 <rect width="100%" height="100%" fill="#0b1020" rx="14"/>
 <text x="32" y="40" fill="#f8fafc" font-size="19" font-weight="700">Multi-DEX Optimal Exit Split Cost vs. WithdrawalQueue Wait Cost (bps)</text>
-<text x="32" y="64" fill="#94a3b8" font-size="13">Convex split across Fluid DEX + Curve Legacy + Curve NG + Uniswap V3 (1bp &amp; 5bp) vs. 6.8d queue APR cost (5.31 bps)</text>
-<rect x="85" y="88" width="730" height="225" fill="#111827" stroke="#1e293b" rx="6"/>
-<line x1="85" y1="313" x2="815" y2="313" stroke="#10b981" stroke-width="2" stroke-dasharray="6,4"/>
+<text x="32" y="64" fill="#94a3b8" font-size="13">Exact upper-concave split across Fluid DEX + Curve Legacy + Curve NG + Uniswap V3 vs. 6.8d queue APR cost (5.31 bps)</text>
+<rect x="85" y="88" width="750" height="225" fill="#111827" stroke="#1e293b" rx="6"/>
+<line x1="85" y1="313" x2="835" y2="313" stroke="#10b981" stroke-width="2" stroke-dasharray="6,4"/>
 <text x="97" y="305" fill="#10b981" font-size="12" font-weight="600">1:1 WithdrawalQueue Opportunity Cost = 5.31 bps (6.8d wait @ 2.85% APR)</text>
-<polyline fill="none" stroke="#38bdf8" stroke-width="3" points="130,313 258,313 386,313 514,313 642,312 770,113"/>
-<circle cx="130" cy="313" r="5.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
-<text x="130" y="301" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="600">8.3 bp</text>
-<text x="130" y="335" text-anchor="middle" fill="#94a3b8" font-size="11">100 stETH</text>
-<circle cx="258" cy="313" r="5.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
-<text x="258" y="301" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="600">8.4 bp</text>
-<text x="258" y="335" text-anchor="middle" fill="#94a3b8" font-size="11">500 stETH</text>
-<circle cx="386" cy="313" r="5.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
-<text x="386" y="301" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="600">8.4 bp</text>
-<text x="386" y="335" text-anchor="middle" fill="#94a3b8" font-size="11">1,000 stETH</text>
-<circle cx="514" cy="313" r="5.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
-<text x="514" y="301" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="600">11.1 bp</text>
-<text x="514" y="335" text-anchor="middle" fill="#94a3b8" font-size="11">5,000 stETH</text>
-<circle cx="642" cy="312" r="5.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
-<text x="642" y="300" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="600">26.4 bp</text>
-<text x="642" y="335" text-anchor="middle" fill="#94a3b8" font-size="11">10,000 stETH</text>
-<circle cx="770" cy="113" r="5.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
-<text x="770" y="101" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="600">3354.9 bp</text>
-<text x="770" y="335" text-anchor="middle" fill="#94a3b8" font-size="11">25,000 stETH</text>
+<polyline fill="none" stroke="#38bdf8" stroke-width="3" points="125,313 236,313 348,313 460,313 571,313 683,312 795,113"/>
+<circle cx="125" cy="313" r="5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
+<text x="125" y="302" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">8.4 bp</text>
+<text x="125" y="335" text-anchor="middle" fill="#94a3b8" font-size="10.5">100</text>
+<circle cx="236" cy="313" r="5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
+<text x="236" y="302" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">8.5 bp</text>
+<text x="236" y="335" text-anchor="middle" fill="#94a3b8" font-size="10.5">500</text>
+<circle cx="348" cy="313" r="5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
+<text x="348" y="302" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">8.6 bp</text>
+<text x="348" y="335" text-anchor="middle" fill="#94a3b8" font-size="10.5">1,000</text>
+<circle cx="460" cy="313" r="5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
+<text x="460" y="302" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">9.4 bp</text>
+<text x="460" y="335" text-anchor="middle" fill="#94a3b8" font-size="10.5">2,500</text>
+<circle cx="571" cy="313" r="5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
+<text x="571" y="302" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">12.1 bp</text>
+<text x="571" y="335" text-anchor="middle" fill="#94a3b8" font-size="10.5">5,000</text>
+<circle cx="683" cy="312" r="5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
+<text x="683" y="301" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">26.9 bp</text>
+<text x="683" y="335" text-anchor="middle" fill="#94a3b8" font-size="10.5">10,000</text>
+<circle cx="795" cy="113" r="5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
+<text x="795" y="102" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">3463.9 bp</text>
+<text x="795" y="335" text-anchor="middle" fill="#94a3b8" font-size="10.5">25,000</text>
 </svg>

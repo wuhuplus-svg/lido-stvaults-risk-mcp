@@ -1,17 +1,23 @@
-"""Zero-mock live Ethereum Mainnet, IPFS Merkle proof, quantitative math, and AST zero-custody tests."""
+"""Zero-mock live Ethereum Mainnet, 14d IPFS Merkle history, MCP stdio wire E2E & AST security tests."""
 
 from __future__ import annotations
 
 import ast
 import itertools
+import json
+import sys
 from pathlib import Path
 
+import anyio
+import fastmcp
 import pytest
+from fastmcp.client.transports import StdioTransport
 
 from lido_stvaults_risk_mcp.analytics import (
     _venue_valid_points,
     audit_dual_governance_and_stress,
     audit_stvaults_fleet,
+    audit_stvaults_history,
     audit_vault_rebalance_and_tier_risk,
     prepare_lazy_oracle_proof_tx,
     route_steth_exit_vs_queue,
@@ -26,9 +32,11 @@ from lido_stvaults_risk_mcp.collector import (
 from lido_stvaults_risk_mcp.feed import export_public_feed_and_dashboard
 from lido_stvaults_risk_mcp.merkle import (
     compute_oz_leaf_hash,
+    encode_settle_lido_fees_calldata,
     keccak256,
     parse_bytes32,
     validate_ipfs_cid,
+    verify_ipfs_cid_bytes,
     verify_oz_merkle_proof,
 )
 from lido_stvaults_risk_mcp.storage import StVaultsDuckDB
@@ -40,17 +48,23 @@ TESTS_DIR = REPO_ROOT / "tests"
 
 @pytest.fixture(scope="module")
 def live_snapshot() -> dict:
-    """Load verified Mainnet snapshot if present, or collect fresh from Ethereum Mainnet + IPFS (zero mocks)."""
+    """Load verified v0.2.0 Mainnet snapshot if present, or collect fresh from Ethereum Mainnet + IPFS."""
     if DEFAULT_SNAPSHOT_PATH.exists():
-        return load_snapshot(DEFAULT_SNAPSHOT_PATH)
+        snap = load_snapshot(DEFAULT_SNAPSHOT_PATH)
+        if snap.get("schema_version") == "0.2.0":
+            return snap
     return collect_live_snapshot(DEFAULT_SNAPSHOT_PATH)
 
 
-def test_keccak256_multi_block_official_vectors() -> None:
+def test_keccak256_multi_block_and_selectors() -> None:
     assert keccak256(b"").hex() == "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
     assert (
         keccak256(b"updateVaultData(address,uint256,uint256,uint256,uint256,uint256,bytes32[])")[:4].hex()
         == "4c11a509"
+    )
+    assert keccak256(b"settleLidoFees(address)")[:4].hex() == "d779f380"
+    assert encode_settle_lido_fees_calldata("0xd402937b3Ff3c187f727C1146a9E846275E9F711").startswith(
+        "0xd779f380000000000000000000000000d402937b3ff3c187f727c1146a9e846275e9f711"
     )
     # Multi-block Keccak-256 rate boundary checks verified against Foundry `cast keccak`
     assert keccak256(b"a" * 135).hex() == "34367dc248bbd832f4e3e69dfaac2f92638bd0bbd18f2912ba4ef454919cf446"
@@ -89,7 +103,8 @@ def test_https_ssrf_and_ipfs_cid_guards() -> None:
         parse_bytes32("0x" + "aa" * 31 + " aa")
 
 
-def test_live_mainnet_stvaults_and_ipfs_merkle_proofs(live_snapshot: dict) -> None:
+def test_live_mainnet_stvaults_obligations_and_ipfs_merkle_proofs(live_snapshot: dict) -> None:
+    assert live_snapshot["schema_version"] == "0.2.0"
     assert live_snapshot["chain_id"] == 1
     assert live_snapshot["block_number"] > 26_000_000
     assert live_snapshot.get("block_tag", "").startswith("0x")
@@ -103,6 +118,11 @@ def test_live_mainnet_stvaults_and_ipfs_merkle_proofs(live_snapshot: dict) -> No
 
     tree_root = g["lazy_oracle_tree_root"]
     for v in vaults:
+        assert "beacon_chain_deposits_paused" in v
+        assert "available_balance_eth" in v
+        assert "post_refresh_settleable_lido_fees_eth" in v
+        assert v["post_refresh_settleable_lido_fees_eth"] <= v["available_balance_eth"] + 1e-6
+
         lf = v["ipfs_leaf"]
         assert lf["in_latest_tree"] is True
         assert lf["merkle_verified"] is True
@@ -127,12 +147,49 @@ def test_live_mainnet_stvaults_and_ipfs_merkle_proofs(live_snapshot: dict) -> No
         assert verify_oz_merkle_proof(lf["proof"], tree_root, tampered) is False
 
 
-def test_unsigned_update_vault_data_live_eth_call(live_snapshot: dict) -> None:
-    prep = prepare_lazy_oracle_proof_tx(live_snapshot)
+def test_14d_verified_ipfs_merkle_history_chain(live_snapshot: dict) -> None:
+    hist = audit_stvaults_history(live_snapshot)
+    assert hist["frames_verified"] >= 7
+    assert hist["total_historical_merkle_leaves_verified"] >= hist["frames_verified"] * 20
+    assert hist["daily_lido_fee_accrual_eth"] > 0.0
+    frames = hist["frames"]
+    for prev_f, curr_f in itertools.pairwise(frames):
+        assert prev_f.get("cid_sha256_verified") is True
+        assert curr_f.get("cid_sha256_verified") is True
+        assert curr_f["timestamp"] > prev_f["timestamp"]
+        assert curr_f["prev_cid"] == prev_f["cid"]
+        assert curr_f["total_cumulative_lido_fees_eth"] >= prev_f["total_cumulative_lido_fees_eth"] - 1e-6
+
+
+def test_cidv0_unixfs_sha256_tamper_rejection() -> None:
+    with pytest.raises(ValueError):
+        verify_ipfs_cid_bytes("bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi", b"{}")
+    assert verify_ipfs_cid_bytes("QmRGRw1bAgEn2phgHieGLbnVy3exauMYrKdoauP8LNXH6f", b"tampered") is False
+
+
+def test_unsigned_update_and_fee_settlement_safe_batch(live_snapshot: dict) -> None:
+    prep = prepare_lazy_oracle_proof_tx(live_snapshot, include_fee_settlement=True)
     assert prep["custody"] == "ZERO_KEYS_UNSIGNED_ONLY"
     assert prep["unsigned_calldata"].startswith("0x4c11a509")
     assert prep["mainnet_eth_call_simulation_passed"] is True
-    assert prep["safe_tx_builder_v1_json"]["transactions"][0]["value"] == "0"
+    txs = prep["safe_tx_builder_v1_json"]["transactions"]
+    assert txs[0]["value"] == "0"
+    if prep["post_refresh_settleable_lido_fees_eth"] > 0:
+        assert prep["includes_permissionless_fee_settlement_tx"] is True
+        assert len(txs) == 2
+        assert txs[1]["data"].startswith("0xd779f380")
+        assert txs[1]["value"] == "0"
+
+    # Fresh vault mode must omit reverting updateVaultData Tx #1 and keep 1-tx settleLidoFees when fees > 0
+    fresh_vaults = [v for v in live_snapshot["vaults"] if v["is_report_fresh"]]
+    if fresh_vaults:
+        fv = fresh_vaults[0]
+        fprep = prepare_lazy_oracle_proof_tx(live_snapshot, vault_address=fv["vault"])
+        assert fprep["includes_proof_refresh_tx"] is False
+        assert fprep["unsigned_calldata"] is None
+        assert fprep["mainnet_eth_call_simulation_passed"] is True
+        for tx in fprep["safe_tx_builder_v1_json"]["transactions"]:
+            assert not tx["data"].startswith("0x4c11a509")
 
 
 def test_rebalance_math_and_debt_concentration_invariants(live_snapshot: dict) -> None:
@@ -149,7 +206,7 @@ def test_rebalance_math_and_debt_concentration_invariants(live_snapshot: dict) -
             assert m["rebalance_trigger_value_eth"] > m["liability_steth"]
 
 
-def test_multi_dex_routing_caps_and_nan_rejection(live_snapshot: dict) -> None:
+def test_multi_dex_routing_fluid_exact_cap_and_nan_rejection(live_snapshot: dict) -> None:
     for bad in [float("nan"), float("inf"), -10.0, 0.0, 30_000.0]:
         with pytest.raises(ValueError):
             route_steth_exit_vs_queue(live_snapshot, exit_size_steth=bad)
@@ -165,7 +222,7 @@ def test_multi_dex_routing_caps_and_nan_rejection(live_snapshot: dict) -> None:
             "univ3_wsteth_weth_5bp",
         )
     }
-    for test_size in (1000.0, 7700.0, 18000.0, 24000.0, 25000.0):
+    for test_size in (1000.0, 2000.0, 7700.0, 18000.0, 25000.0):
         res = route_steth_exit_vs_queue(live_snapshot, exit_size_steth=test_size)
         ev = res["target_exit_evaluation"]
         assert ev["optimal_multi_dex_split"]["optimal_split_eth_out"] >= ev["best_single_venue_eth_out"] - 1e-6
@@ -175,6 +232,7 @@ def test_multi_dex_routing_caps_and_nan_rejection(live_snapshot: dict) -> None:
             )
 
     res_1k = route_steth_exit_vs_queue(live_snapshot, exit_size_steth=1000.0)
+    assert res_1k["withdrawal_queue_backlog"]["fluid_dex_exact_single_swap_cap_steth"] >= 0
     losses = [row["instant_exit_loss_bps"] for row in res_1k["system_slippage_curve"]]
     for a, b in itertools.pairwise(losses):
         assert b >= a - 0.05
@@ -199,16 +257,18 @@ def test_slashing_stress_monotonicity_and_dual_governance(live_snapshot: dict) -
         ) < 1e-3
 
 
-def test_duckdb_warehouse_and_artifacts(live_snapshot: dict, tmp_path: Path) -> None:
+def test_duckdb_warehouse_and_4_svg_artifacts(live_snapshot: dict, tmp_path: Path) -> None:
     db = StVaultsDuckDB(":memory:")
     db.ingest_snapshot(live_snapshot)
     rows = db.query_dicts("SELECT COUNT(*) AS c, SUM(merkle_verified::INT) AS v FROM stvaults")
+    hrows = db.query_dicts("SELECT COUNT(*) AS hc FROM ipfs_history")
     db.close()
     assert rows[0]["c"] == len(live_snapshot["vaults"])
     assert rows[0]["v"] == len(live_snapshot["vaults"])
+    assert hrows[0]["hc"] >= 7
 
     charts = generate_all_charts(live_snapshot, out_dir=tmp_path / "assets")
-    assert len(charts) == 3
+    assert len(charts) == 4
     for p in charts:
         assert p.exists() and "<svg" in p.read_text(encoding="utf-8")
 
@@ -216,6 +276,54 @@ def test_duckdb_warehouse_and_artifacts(live_snapshot: dict, tmp_path: Path) -> 
         live_snapshot, docs_dir=tmp_path / "docs", assets_dir=tmp_path / "assets"
     )
     assert "/" not in out["feed_json"] or not out["feed_json"].startswith("/Users/")
+
+
+def test_real_mcp_stdio_wire_protocol_e2e(live_snapshot: dict) -> None:
+    """Spawn the real MCP server process over stdio JSON-RPC and invoke all 6 tools end-to-end."""
+
+    async def _run() -> None:
+        transport = StdioTransport(
+            command=sys.executable,
+            args=["-m", "lido_stvaults_risk_mcp.server"],
+            cwd=str(REPO_ROOT),
+        )
+        async with fastmcp.Client(transport) as client:
+            tools = await client.list_tools()
+            tool_names = {t.name for t in tools}
+            expected = {
+                "tool_audit_stvaults_fleet",
+                "tool_audit_stvaults_history",
+                "tool_audit_vault_rebalance_and_tier_risk",
+                "tool_prepare_lazy_oracle_proof_tx",
+                "tool_route_steth_exit_vs_queue",
+                "tool_audit_dual_governance_and_stress",
+            }
+            assert expected.issubset(tool_names), f"Missing MCP tools: {expected - tool_names}"
+
+            r_fleet = await client.call_tool("tool_audit_stvaults_fleet", {"refresh": False})
+            fleet_data = json.loads(r_fleet.content[0].text)
+            assert fleet_data["fleet_totals"]["connected_vaults"] >= 1
+
+            r_hist = await client.call_tool("tool_audit_stvaults_history", {"refresh": False})
+            hist_data = json.loads(r_hist.content[0].text)
+            assert hist_data["frames_verified"] >= 7
+
+            r_route = await client.call_tool(
+                "tool_route_steth_exit_vs_queue", {"exit_size_steth": 1000.0, "refresh": False}
+            )
+            route_data = json.loads(r_route.content[0].text)
+            assert route_data["target_exit_evaluation"]["exit_size_steth"] == 1000.0
+
+            r_reb = await client.call_tool("tool_audit_vault_rebalance_and_tier_risk", {"refresh": False})
+            assert json.loads(r_reb.content[0].text)["concentration_metrics"]["total_stvaults_tvl_eth"] > 0
+
+            r_prep = await client.call_tool("tool_prepare_lazy_oracle_proof_tx", {"refresh": False})
+            assert json.loads(r_prep.content[0].text)["custody"] == "ZERO_KEYS_UNSIGNED_ONLY"
+
+            r_dg = await client.call_tool("tool_audit_dual_governance_and_stress", {"refresh": False})
+            assert len(json.loads(r_dg.content[0].text)["stvaults_cl_slashing_stress_grid"]) >= 5
+
+    anyio.run(_run)
 
 
 def test_ast_zero_custody_zero_subprocess_zero_mock_and_pii_hygiene() -> None:
@@ -257,10 +365,22 @@ def test_ast_zero_custody_zero_subprocess_zero_mock_and_pii_hygiene() -> None:
                 for bad in banned_identifiers_src:
                     assert bad not in node.value, f"Banned signing RPC method {bad} in {py_file}"
 
-    # Scan tracked text files for accidental local workstation path leaks
     user_home_prefix = "/" + "Users" + "/"
-    for rel in ["README.md", "LICENSE", "SECURITY.md", "pyproject.toml", "docs/feed.json", "docs/index.html"]:
-        fp = REPO_ROOT / rel
+    tracked_files = [
+        REPO_ROOT / rel
+        for rel in (
+            "README.md",
+            "LICENSE",
+            "SECURITY.md",
+            "pyproject.toml",
+            "scripts/refresh_public_feed.sh",
+            "docs/feed.json",
+            "docs/index.html",
+            "data/live_snapshot.json",
+            "data/ipfs_history_cache.json",
+        )
+    ] + list((REPO_ROOT / "assets").glob("*.svg"))
+    for fp in tracked_files:
         if fp.exists():
             txt = fp.read_text(encoding="utf-8")
-            assert user_home_prefix not in txt, f"Local host path leaked in {rel}"
+            assert user_home_prefix not in txt, f"Local host path leaked in {fp.name}"

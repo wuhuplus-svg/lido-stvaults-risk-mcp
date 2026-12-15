@@ -1,13 +1,19 @@
-"""Pure-Python Ethereum Keccak-256, OpenZeppelin StandardMerkleTree verifier, and unsigned calldata builder."""
+"""Pure-Python Keccak-256, CIDv0 UnixFS SHA-256 verifier, OZ StandardMerkleTree & unsigned Safe builder."""
 
 from __future__ import annotations
 
+import hashlib
 import re
 from typing import Any
 
 LAZY_ORACLE_ADDRESS = "0x5DB427080200c235F2Ae8Cd17A7be87921f7AD6c"
+VAULT_HUB_ADDRESS = "0x1d201BE093d847f6446530Efb0E8Fb426d176709"
 # bytes4(keccak256("updateVaultData(address,uint256,uint256,uint256,uint256,uint256,bytes32[])"))
 UPDATE_VAULT_DATA_SELECTOR = "0x4c11a509"
+SETTLE_LIDO_FEES_SELECTOR = "0xd779f380"
+
+_B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+_B58_MAP = {ch: idx for idx, ch in enumerate(_B58_ALPHABET)}
 
 _RC = [
     0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000,
@@ -80,6 +86,47 @@ def validate_ipfs_cid(cid: str) -> str:
     if not isinstance(cid, str) or not _CID_RE.match(cid):
         raise ValueError(f"Invalid IPFS CID rejected: {cid!r}")
     return cid
+
+
+def _encode_varint(n: int) -> bytes:
+    out = bytearray()
+    while n >= 0x80:
+        out.append((n & 0x7F) | 0x80)
+        n >>= 7
+    out.append(n)
+    return bytes(out)
+
+
+def _base58_decode(s: str) -> bytes:
+    num = 0
+    for ch in s:
+        num = num * 58 + _B58_MAP[ch]
+    raw = num.to_bytes((num.bit_length() + 7) // 8, "big") if num > 0 else b""
+    pad = 0
+    for ch in s:
+        if ch == "1":
+            pad += 1
+        else:
+            break
+    return (b"\x00" * pad) + raw
+
+
+def verify_ipfs_cid_bytes(cid: str, raw_bytes: bytes) -> bool:
+    """Cryptographically verify single-block CIDv0 (`Qm...`) UnixFS DAG-PB SHA-256 content hash locally."""
+    safe_cid = validate_ipfs_cid(cid)
+    if not safe_cid.startswith("Qm"):
+        raise ValueError(f"Unsupported non-CIDv0 report format for local DAG-PB verification: {safe_cid}")
+    if len(raw_bytes) > 256 * 1024:
+        raise ValueError(f"Single-block UnixFS verifier requires <= 262144 bytes; got {len(raw_bytes)}")
+    mh = _base58_decode(safe_cid)
+    if len(mh) != 34 or mh[:2] != b"\x12\x20":
+        raise ValueError(f"Malformed CIDv0 multihash prefix in {safe_cid}")
+    expected_sha256 = mh[2:]
+    size_varint = _encode_varint(len(raw_bytes))
+    unixfs_data = b"\x08\x02\x12" + size_varint + raw_bytes + b"\x18" + size_varint
+    dag_pb = b"\x0a" + _encode_varint(len(unixfs_data)) + unixfs_data
+    actual_sha256 = hashlib.sha256(dag_pb).digest()
+    return actual_sha256 == expected_sha256
 
 
 def parse_address_bytes(addr: str) -> bytes:
@@ -200,6 +247,13 @@ def encode_update_vault_data_calldata(
     return "0x" + (selector + head + offset_proof + proof_len + proof_words).hex()
 
 
+def encode_settle_lido_fees_calldata(vault: str) -> str:
+    """Build unsigned calldata for permissionless VaultHub.settleLidoFees(address)."""
+    selector = keccak256(b"settleLidoFees(address)")[:4]
+    addr_word = parse_address_bytes(vault).rjust(32, b"\x00")
+    return "0x" + (selector + addr_word).hex()
+
+
 def build_safe_tx_builder_json(
     vault: str,
     total_value: int,
@@ -209,28 +263,26 @@ def build_safe_tx_builder_json(
     slashing_reserve: int,
     proof_hex: list[str],
     lazy_oracle: str = LAZY_ORACLE_ADDRESS,
+    vault_hub: str = VAULT_HUB_ADDRESS,
+    include_update_vault_data: bool = True,
+    include_settle_lido_fees: bool = False,
     chain_id: int = 1,
 ) -> dict[str, Any]:
-    """Generate Safe Transaction Builder v1.0 unsigned JSON batch for LazyOracle.updateVaultData."""
+    """Generate Safe Transaction Builder v1.0 unsigned JSON batch (updateVaultData and/or settleLidoFees)."""
     norm_proof = ["0x" + parse_bytes32(p).hex() for p in proof_hex]
-    calldata = encode_update_vault_data_calldata(
-        vault,
-        total_value,
-        cumulative_lido_fees,
-        liability_shares,
-        max_liability_shares,
-        slashing_reserve,
-        norm_proof,
-    )
-    return {
-        "version": "1.0",
-        "chainId": str(chain_id),
-        "meta": {
-            "name": f"Lido V3 LazyOracle Report Refresh ({vault[:10]}...)",
-            "description": "Unsigned non-custodial LazyOracle.updateVaultData Merkle proof refresh",
-            "txBuilderVersion": "1.16.5",
-        },
-        "transactions": [
+    txs: list[dict[str, Any]] = []
+
+    if include_update_vault_data:
+        calldata = encode_update_vault_data_calldata(
+            vault,
+            total_value,
+            cumulative_lido_fees,
+            liability_shares,
+            max_liability_shares,
+            slashing_reserve,
+            norm_proof,
+        )
+        txs.append(
             {
                 "to": lazy_oracle,
                 "value": "0",
@@ -258,5 +310,38 @@ def build_safe_tx_builder_json(
                     "_proof": "[" + ",".join(norm_proof) + "]",
                 },
             }
-        ],
+        )
+
+    if include_settle_lido_fees:
+        settle_cd = encode_settle_lido_fees_calldata(vault)
+        txs.append(
+            {
+                "to": vault_hub,
+                "value": "0",
+                "data": settle_cd,
+                "contractMethod": {
+                    "name": "settleLidoFees",
+                    "payable": False,
+                    "inputs": [{"name": "_vault", "type": "address"}],
+                },
+                "contractInputsValues": {"_vault": vault},
+            }
+        )
+
+    steps_desc = []
+    if include_update_vault_data:
+        steps_desc.append("LazyOracle Refresh")
+    if include_settle_lido_fees:
+        steps_desc.append("Fee Settlement")
+    label = " + ".join(steps_desc) or "No-Op"
+
+    return {
+        "version": "1.0",
+        "chainId": str(chain_id),
+        "meta": {
+            "name": f"Lido V3 {label} ({vault[:10]}...)",
+            "description": "Unsigned non-custodial Lido V3 LazyOracle Merkle proof refresh & fee settlement batch",
+            "txBuilderVersion": "1.16.5",
+        },
+        "transactions": txs,
     }

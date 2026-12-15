@@ -1,4 +1,4 @@
-"""Deterministic quantitative risk analytics for Lido V3 stVaults, Exit Routing, and Dual Governance."""
+"""Deterministic quantitative risk analytics for Lido V3 stVaults, Exit Routing, History & Dual Governance."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ from typing import Any
 
 from .merkle import (
     LAZY_ORACLE_ADDRESS,
+    VAULT_HUB_ADDRESS,
     build_safe_tx_builder_json,
+    encode_settle_lido_fees_calldata,
     encode_update_vault_data_calldata,
 )
 
@@ -22,7 +24,7 @@ DEX_VENUES = (
 
 
 def audit_stvaults_fleet(snap: dict[str, Any]) -> dict[str, Any]:
-    """Audit all Lido V3 stVaults on Mainnet + verify LazyOracle IPFS Merkle report staleness & drift."""
+    """Audit all Lido V3 stVaults on Mainnet + obligations, deposit pauses & LazyOracle IPFS drift."""
     vaults = snap["vaults"]
     g = snap["stvaults_global"]
     eth_usd = snap["eth_usd_chainlink"]
@@ -32,7 +34,13 @@ def audit_stvaults_fleet(snap: dict[str, Any]) -> dict[str, Any]:
     total_minted_steth = sum(v["liability_steth"] for v in vaults)
     total_locked_eth = sum(v["locked_eth"] for v in vaults)
     total_quarantine_eth = sum(v["quarantine_eth"] for v in vaults)
+    total_avail_eth = sum(v.get("available_balance_eth", 0.0) for v in vaults)
+    total_redemption_sh = sum(v.get("redemption_shares", 0.0) for v in vaults)
     total_settleable_fees_eth = sum(v["settleable_lido_fees_eth"] for v in vaults)
+    total_post_refresh_unsettled_eth = sum(v.get("post_refresh_unsettled_lido_fees_eth", 0.0) for v in vaults)
+    total_post_refresh_settleable_eth = sum(
+        v.get("post_refresh_settleable_lido_fees_eth", 0.0) for v in vaults
+    )
     total_ipfs_cum_fees_eth = sum(v["ipfs_leaf"]["ipfs_cumulative_lido_fees_eth"] for v in vaults)
 
     stale_vaults = [v for v in vaults if not v["is_report_fresh"]]
@@ -40,6 +48,13 @@ def audit_stvaults_fleet(snap: dict[str, Any]) -> dict[str, Any]:
     quarantined_vaults = [v for v in vaults if v["quarantine_eth"] > 0]
     unhealthy_vaults = [v for v in vaults if not v["is_healthy"]]
     jailed_vaults = [v for v in vaults if v["is_in_jail"]]
+    paused_vaults = [v for v in vaults if v.get("beacon_chain_deposits_paused")]
+    fee_blocked_vaults = [
+        v
+        for v in vaults
+        if v.get("obligations_fees_to_settle_eth", 0.0) >= 1.0
+        or v.get("post_refresh_unsettled_lido_fees_eth", 0.0) >= 1.0
+    ]
 
     stale_table = []
     for v in sorted(stale_vaults, key=lambda x: (x["liability_steth"], x["onchain_total_value_eth"]), reverse=True):
@@ -52,11 +67,14 @@ def audit_stvaults_fleet(snap: dict[str, Any]) -> dict[str, Any]:
                 "staleness_days": round(v["staleness_seconds"] / 86400.0, 2),
                 "liability_steth": v["liability_steth"],
                 "onchain_live_total_value_eth": live_tv,
-                "onchain_stale_report_value_eth": v["onchain_report_total_value_eth"],
                 "ipfs_verified_value_eth": ipfs_tv,
                 "unapplied_cl_plus_quarantine_delta_eth": cl_plus_quar_drift_eth,
-                "quarantine_eth": v["quarantine_eth"],
-                "ipfs_cumulative_lido_fees_eth": v["ipfs_leaf"]["ipfs_cumulative_lido_fees_eth"],
+                "available_balance_eth": v.get("available_balance_eth", 0.0),
+                "beacon_chain_deposits_paused": v.get("beacon_chain_deposits_paused", False),
+                "owner_deposit_pause_intent": v.get("owner_deposit_pause_intent", False),
+                "obligations_fees_to_settle_eth": v.get("obligations_fees_to_settle_eth", 0.0),
+                "post_refresh_unsettled_lido_fees_eth": v.get("post_refresh_unsettled_lido_fees_eth", 0.0),
+                "post_refresh_settleable_lido_fees_eth": v.get("post_refresh_settleable_lido_fees_eth", 0.0),
                 "merkle_verified": v["ipfs_leaf"]["merkle_verified"],
                 "eth_call_update_sim_ok": v["ipfs_leaf"]["update_vault_data_eth_call_ok"],
             }
@@ -75,6 +93,7 @@ def audit_stvaults_fleet(snap: dict[str, Any]) -> dict[str, Any]:
             "report_timestamp": g["lazy_oracle_report_timestamp"],
             "quarantine_period_hours": g["lazy_oracle_quarantine_period_hours"],
             "merkle_leaves_verified": f"{g['merkle_leaves_verified']}/{g['vaults_count']}",
+            "verified_history_frames": g.get("verified_history_frames", len(snap.get("ipfs_history", []))),
         },
         "fleet_totals": {
             "connected_vaults": g["vaults_count"],
@@ -83,11 +102,16 @@ def audit_stvaults_fleet(snap: dict[str, Any]) -> dict[str, Any]:
             "total_onchain_value_eth": round(total_onchain_eth, 4),
             "total_onchain_value_usd": round(total_onchain_eth * eth_usd, 2),
             "total_ipfs_report_value_eth": round(total_ipfs_eth, 4),
+            "total_available_idle_eth": round(total_avail_eth, 4),
             "total_minted_steth": round(total_minted_steth, 4),
             "total_minted_steth_usd": round(total_minted_steth * eth_usd, 2),
             "total_locked_eth": round(total_locked_eth, 4),
             "total_quarantine_eth": round(total_quarantine_eth, 4),
+            "total_redemption_shares": round(total_redemption_sh, 6),
             "total_onchain_settleable_fees_eth": round(total_settleable_fees_eth, 6),
+            "total_post_refresh_unsettled_fees_eth": round(total_post_refresh_unsettled_eth, 6),
+            "total_post_refresh_settleable_fees_eth": round(total_post_refresh_settleable_eth, 6),
+            "total_post_refresh_settleable_fees_usd": round(total_post_refresh_settleable_eth * eth_usd, 2),
             "total_ipfs_cumulative_fees_eth": round(total_ipfs_cum_fees_eth, 6),
             "bad_debt_to_internalize_eth": g["bad_debt_to_internalize_eth"],
         },
@@ -96,10 +120,29 @@ def audit_stvaults_fleet(snap: dict[str, Any]) -> dict[str, Any]:
             "fresh_onchain_reports": len(vaults) - len(stale_vaults),
             "stale_ratio_pct": round(100.0 * len(stale_vaults) / max(1, len(vaults)), 2),
             "active_steth_minting_vaults": len(minting_vaults),
+            "beacon_deposits_paused_vaults": len(paused_vaults),
+            "fee_obligation_ge_1eth_vaults": len(fee_blocked_vaults),
             "active_quarantined_vaults": len(quarantined_vaults),
             "unhealthy_vaults": len(unhealthy_vaults),
             "jailed_vaults": len(jailed_vaults),
         },
+        "deposit_paused_and_fee_obligated_vaults": [
+            {
+                "vault": v["vault"],
+                "liability_steth": v["liability_steth"],
+                "beacon_chain_deposits_paused": v.get("beacon_chain_deposits_paused", False),
+                "owner_deposit_pause_intent": v.get("owner_deposit_pause_intent", False),
+                "obligations_fees_to_settle_eth": v.get("obligations_fees_to_settle_eth", 0.0),
+                "post_refresh_settleable_lido_fees_eth": v.get("post_refresh_settleable_lido_fees_eth", 0.0),
+                "available_balance_eth": v.get("available_balance_eth", 0.0),
+                "is_report_fresh": v["is_report_fresh"],
+                "staleness_days": round(v["staleness_seconds"] / 86400.0, 2),
+            }
+            for v in vaults
+            if v.get("beacon_chain_deposits_paused")
+            or v.get("obligations_fees_to_settle_eth", 0.0) >= 1.0
+            or v.get("post_refresh_unsettled_lido_fees_eth", 0.0) >= 1.0
+        ],
         "top_stale_vaults_needing_proof_refresh": stale_table[:10],
         "active_quarantines": [
             {
@@ -109,6 +152,60 @@ def audit_stvaults_fleet(snap: dict[str, Any]) -> dict[str, Any]:
             }
             for v in quarantined_vaults
         ],
+    }
+
+
+def audit_stvaults_history(snap: dict[str, Any]) -> dict[str, Any]:
+    """Analyze the 14-frame cryptographically verified LazyOracle prevTreeCID IPFS Merkle history."""
+    hist = snap.get("ipfs_history") or []
+    eth_usd = snap["eth_usd_chainlink"]
+    if not hist:
+        return {
+            "layer": "VERIFIED_IPFS_MERKLE_HISTORY_CHAIN",
+            "frames_verified": 0,
+            "frames": [],
+        }
+
+    oldest = hist[0]
+    newest = hist[-1]
+    span_days = max(1e-6, (newest["timestamp"] - oldest["timestamp"]) / 86400.0) if len(hist) > 1 else 0.0
+    tvl_delta_eth = round(newest["total_ipfs_value_eth"] - oldest["total_ipfs_value_eth"], 4)
+    shares_delta = round(newest["total_liability_shares"] - oldest["total_liability_shares"], 4)
+    fee_accrued_eth = round(
+        newest["total_cumulative_lido_fees_eth"] - oldest["total_cumulative_lido_fees_eth"], 6
+    )
+    daily_fee_rate_eth = round(fee_accrued_eth / span_days, 6) if span_days > 0 else 0.0
+    annualized_fee_run_rate_eth = round(daily_fee_rate_eth * 365.0, 4)
+    total_leaves_verified = sum(int(f["leaves_merkle_verified"]) for f in hist)
+
+    max_daily_outflow_eth = 0.0
+    max_outflow_date = ""
+    for prev_f, curr_f in itertools.pairwise(hist):
+        d_eth = round(curr_f["total_ipfs_value_eth"] - prev_f["total_ipfs_value_eth"], 4)
+        if d_eth < max_daily_outflow_eth:
+            max_daily_outflow_eth = d_eth
+            max_outflow_date = curr_f["date_utc"]
+
+    return {
+        "layer": "VERIFIED_IPFS_MERKLE_HISTORY_CHAIN",
+        "head_report_cid": newest["cid"],
+        "oldest_report_cid": oldest["cid"],
+        "frames_verified": len(hist),
+        "total_historical_merkle_leaves_verified": total_leaves_verified,
+        "window_start_utc": oldest["date_utc"],
+        "window_end_utc": newest["date_utc"],
+        "window_span_days": round(span_days, 2),
+        "tvl_start_eth": oldest["total_ipfs_value_eth"],
+        "tvl_end_eth": newest["total_ipfs_value_eth"],
+        "tvl_net_change_eth": tvl_delta_eth,
+        "liability_shares_net_change": shares_delta,
+        "lido_fees_accrued_over_window_eth": fee_accrued_eth,
+        "daily_lido_fee_accrual_eth": daily_fee_rate_eth,
+        "annualized_lido_fee_run_rate_eth": annualized_fee_run_rate_eth,
+        "annualized_lido_fee_run_rate_usd": round(annualized_fee_run_rate_eth * eth_usd, 2),
+        "largest_single_frame_tvl_change_eth": max_daily_outflow_eth,
+        "largest_single_frame_change_date": max_outflow_date,
+        "frames": hist,
     }
 
 
@@ -171,6 +268,9 @@ def audit_vault_rebalance_and_tier_risk(snap: dict[str, Any]) -> dict[str, Any]:
                 "rebalance_trigger_value_eth": round(tv_trigger_eth, 4),
                 "eth_loss_to_forced_rebalance": round(max_eth_loss_before_rebalance, 4),
                 "pct_drawdown_to_forced_rebalance": round(max_pct_drop_before_rebalance, 3),
+                "beacon_chain_deposits_paused": v.get("beacon_chain_deposits_paused", False),
+                "obligations_fees_to_settle_eth": v.get("obligations_fees_to_settle_eth", 0.0),
+                "post_refresh_settleable_lido_fees_eth": v.get("post_refresh_settleable_lido_fees_eth", 0.0),
                 "is_report_fresh": v["is_report_fresh"],
                 "staleness_days": round(v["staleness_seconds"] / 86400.0, 2),
             }
@@ -192,10 +292,15 @@ def audit_vault_rebalance_and_tier_risk(snap: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def prepare_lazy_oracle_proof_tx(snap: dict[str, Any], vault_address: str | None = None) -> dict[str, Any]:
-    """Prepare live-simulated unsigned LazyOracle.updateVaultData calldata & Safe JSON for a stale stVault."""
+def prepare_lazy_oracle_proof_tx(
+    snap: dict[str, Any],
+    vault_address: str | None = None,
+    include_fee_settlement: bool = True,
+) -> dict[str, Any]:
+    """Prepare unsigned LazyOracle.updateVaultData (+ optional VaultHub.settleLidoFees) Safe batch."""
     vaults = snap["vaults"]
     lazy_addr = snap["stvaults_global"].get("lazy_oracle", LAZY_ORACLE_ADDRESS)
+    vh_addr = snap["stvaults_global"].get("vault_hub", VAULT_HUB_ADDRESS)
     if vault_address:
         target_norm = vault_address.strip().lower()
         matches = [v for v in vaults if v["vault"].lower() == target_norm]
@@ -215,15 +320,33 @@ def prepare_lazy_oracle_proof_tx(snap: dict[str, Any], vault_address: str | None
     if not lf["in_latest_tree"] or not lf["merkle_verified"]:
         raise ValueError(f"Vault {v['vault']} has no verified Merkle leaf in current LazyOracle tree")
 
-    calldata = encode_update_vault_data_calldata(
-        v["vault"],
-        int(lf["ipfs_total_value_wei"]),
-        int(lf["ipfs_cumulative_lido_fees_wei"]),
-        int(lf["ipfs_liability_shares_wei"]),
-        int(lf["ipfs_max_liability_shares_wei"]),
-        int(lf["ipfs_slashing_reserve_wei"]),
-        lf["proof"],
+    needs_proof_refresh = not v["is_report_fresh"]
+    post_settleable = float(v.get("post_refresh_settleable_lido_fees_eth", 0.0))
+    if needs_proof_refresh:
+        can_settle_fees = bool(include_fee_settlement and post_settleable > 0.0)
+        sim_passed = bool(lf["update_vault_data_eth_call_ok"])
+    else:
+        can_settle_fees = bool(
+            include_fee_settlement
+            and post_settleable > 0.0
+            and v.get("settle_lido_fees_direct_eth_call_ok", True)
+        )
+        sim_passed = bool(v.get("settle_lido_fees_direct_eth_call_ok", True)) if can_settle_fees else True
+
+    calldata = (
+        encode_update_vault_data_calldata(
+            v["vault"],
+            int(lf["ipfs_total_value_wei"]),
+            int(lf["ipfs_cumulative_lido_fees_wei"]),
+            int(lf["ipfs_liability_shares_wei"]),
+            int(lf["ipfs_max_liability_shares_wei"]),
+            int(lf["ipfs_slashing_reserve_wei"]),
+            lf["proof"],
+        )
+        if needs_proof_refresh
+        else None
     )
+    settle_calldata = encode_settle_lido_fees_calldata(v["vault"]) if can_settle_fees else None
     safe_json = build_safe_tx_builder_json(
         v["vault"],
         int(lf["ipfs_total_value_wei"]),
@@ -233,32 +356,50 @@ def prepare_lazy_oracle_proof_tx(snap: dict[str, Any], vault_address: str | None
         int(lf["ipfs_slashing_reserve_wei"]),
         lf["proof"],
         lazy_oracle=lazy_addr,
+        vault_hub=vh_addr,
+        include_update_vault_data=needs_proof_refresh,
+        include_settle_lido_fees=can_settle_fees,
         chain_id=snap["chain_id"],
     )
     proof_arg = "[" + ",".join(lf["proof"]) + "]"
-    ledger_cmd = (
-        f"cast send --ledger --rpc-url https://ethereum-rpc.publicnode.com {lazy_addr} "
-        f"\"updateVaultData(address,uint256,uint256,uint256,uint256,uint256,bytes32[])\" "
-        f"{v['vault']} {lf['ipfs_total_value_wei']} {lf['ipfs_cumulative_lido_fees_wei']} "
-        f"{lf['ipfs_liability_shares_wei']} {lf['ipfs_max_liability_shares_wei']} "
-        f"{lf['ipfs_slashing_reserve_wei']} \"{proof_arg}\""
-    )
+    cmds = []
+    if needs_proof_refresh:
+        cmds.append(
+            f"cast send --ledger --rpc-url https://ethereum-rpc.publicnode.com {lazy_addr} "
+            f"\"updateVaultData(address,uint256,uint256,uint256,uint256,uint256,bytes32[])\" "
+            f"{v['vault']} {lf['ipfs_total_value_wei']} {lf['ipfs_cumulative_lido_fees_wei']} "
+            f"{lf['ipfs_liability_shares_wei']} {lf['ipfs_max_liability_shares_wei']} "
+            f"{lf['ipfs_slashing_reserve_wei']} \"{proof_arg}\""
+        )
+    if can_settle_fees:
+        cmds.append(
+            f"cast send --ledger --rpc-url https://ethereum-rpc.publicnode.com {vh_addr} "
+            f"\"settleLidoFees(address)\" {v['vault']}"
+        )
+    ledger_cmd = " && ".join(cmds)
 
     return {
         "layer": "UNSIGNED_CALLDATA_LIVE_SIMULATED",
         "custody": "ZERO_KEYS_UNSIGNED_ONLY",
         "vault": v["vault"],
-        "was_stale_onchain": not v["is_report_fresh"],
+        "was_stale_onchain": needs_proof_refresh,
         "staleness_days": round(v["staleness_seconds"] / 86400.0, 2),
         "liability_steth": v["liability_steth"],
+        "beacon_chain_deposits_paused": v.get("beacon_chain_deposits_paused", False),
+        "available_balance_eth": v.get("available_balance_eth", 0.0),
+        "post_refresh_settleable_lido_fees_eth": post_settleable,
+        "includes_proof_refresh_tx": needs_proof_refresh,
+        "includes_permissionless_fee_settlement_tx": can_settle_fees,
         "lazy_oracle_contract": lazy_addr,
+        "vault_hub_contract": vh_addr,
         "report_cid": snap["stvaults_global"]["lazy_oracle_report_cid"],
         "tree_root": snap["stvaults_global"]["lazy_oracle_tree_root"],
         "tree_index": lf["tree_index"],
         "leaf_hash": lf["leaf_hash"],
         "merkle_proof_length": len(lf["proof"]),
-        "mainnet_eth_call_simulation_passed": lf["update_vault_data_eth_call_ok"],
+        "mainnet_eth_call_simulation_passed": sim_passed,
         "unsigned_calldata": calldata,
+        "unsigned_settle_lido_fees_calldata": settle_calldata,
         "hardware_wallet_cli_template": ledger_cmd,
         "safe_tx_builder_v1_json": safe_json,
     }
@@ -272,7 +413,6 @@ def _venue_valid_points(grid: list[dict[str, Any]], venue: str) -> list[tuple[fl
         eth_out = float(v.get("eth_out") or 0.0)
         if not v.get("available") or eth_out <= 0.0:
             break
-        # Clamp monotone output if numeric noise ever occurs
         pts.append((float(row["input_steth"]), max(pts[-1][1], eth_out)))
     return pts
 
@@ -305,7 +445,6 @@ def _venue_concave_segments(grid: list[dict[str, Any]], venue: str) -> list[tupl
         while len(hull) >= 2:
             x0, y0 = hull[-2]
             x1, y1 = hull[-1]
-            # Upper concave hull: maintain non-increasing slopes (y1 - y0)/(x1 - x0) >= (y - y1)/(x - x1)
             if (y1 - y0) * (x - x1) < (y - y1) * (x1 - x0) - 1e-12:
                 hull.pop()
             else:
@@ -427,12 +566,13 @@ def route_steth_exit_vs_queue(
 
     curve_summary = [
         _solve_optimal_dex_split(grid, float(amt))
-        for amt in (100, 500, 1000, 5000, 10000, 25000)
+        for amt in (100, 500, 1000, 2500, 5000, 10000, 25000)
     ]
 
     observable_dex_eth = round(
         res["curve_legacy_eth"] + res["curve_ng_eth"] + res["univ3_1bp_weth"] + res["univ3_5bp_weth"], 2
     )
+    fluid_cap = res.get("fluid_exact_max_single_swap_steth", int(_venue_valid_points(grid, "fluid_wsteth_eth")[-1][0]))
 
     return {
         "layer": "OBSERVED_ONCHAIN_QUOTES_PLUS_CONVEX_ROUTING",
@@ -446,6 +586,7 @@ def route_steth_exit_vs_queue(
             "claimable_locked_eth": wq["claimable_locked_eth"],
             "queue_to_buffer_ratio_x": queue_to_buffer_ratio,
             "curve_plus_univ3_spot_eth_liquidity": observable_dex_eth,
+            "fluid_dex_exact_single_swap_cap_steth": fluid_cap,
         },
         "target_exit_evaluation": {
             "exit_size_steth": exit_size_steth,
@@ -475,7 +616,6 @@ def audit_dual_governance_and_stress(
     eth_usd = snap["eth_usd_chainlink"]
 
     finalized_escrow_eth = float(dg.get("locked_unsteth_finalized_eth", 0.0))
-    # Exact Escrow.sol denominator: stETH.totalSupply() + totalUnstETHFinalizedETH
     effective_denom = core["total_pooled_eth"] + finalized_escrow_eth
     cur_pct = dg["ragequit_support_pct"]
     first_seal_pct = dg["first_seal_threshold_pct"]
@@ -510,10 +650,8 @@ def audit_dual_governance_and_stress(
                 insolvent_count += 1
                 breached_count += 1
                 bad_debt_eth += debt - tv_post
-                # VaultHub.forceRebalance caps vault-funded burn at available vault value
                 vault_funded_rebalance_eth += tv_post
             elif debt > tv_post * (1.0 - frt):
-                # Strict > matching VaultHub._isThresholdBreached
                 breached_count += 1
                 target_repay = max(0.0, (debt - tv_post * (1.0 - rr)) / max(1e-6, rr))
                 vault_funded_rebalance_eth += min(tv_post, target_repay)

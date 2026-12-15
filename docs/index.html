@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>Lido V3 stVaults &amp; stETH Exit-Liquidity Risk Monitor</title>
+  <title>Lido V3 stVaults &amp; stETH Exit-Liquidity Risk Monitor (v0.2.0)</title>
   <style>
     body { background:#070b16; color:#e2e8f0; font-family:Inter,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif; margin:0; padding:32px 20px; }
-    .wrap { max-width:1080px; margin:0 auto; }
+    .wrap { max-width:1120px; margin:0 auto; }
     h1 { font-size:26px; margin:0 0 8px; color:#f8fafc; }
     .sub { color:#94a3b8; font-size:14px; margin-bottom:24px; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin-bottom:28px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; margin-bottom:28px; }
     .card { background:#0f172a; border:1px solid #1e293b; border-radius:12px; padding:16px; }
     .k { color:#94a3b8; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
-    .v { font-size:22px; font-weight:700; color:#38bdf8; margin-top:6px; }
+    .v { font-size:21px; font-weight:700; color:#38bdf8; margin-top:6px; }
     .note { font-size:12px; color:#cbd5e1; margin-top:4px; }
     table { width:100%; border-collapse:collapse; background:#0f172a; border:1px solid #1e293b; border-radius:12px; overflow:hidden; margin-bottom:28px; font-size:13px; }
     th, td { padding:11px 12px; text-align:left; border-bottom:1px solid #1e293b; }
@@ -24,59 +24,60 @@
 </head>
 <body>
   <div class="wrap">
-    <h1>Lido V3 stVaults, LazyOracle Merkle Audit &amp; stETH Exit-Liquidity Monitor</h1>
+    <h1>Lido V3 stVaults, LazyOracle 14d Merkle Audit &amp; stETH Exit-Liquidity Monitor</h1>
     <div class="sub">
-      Block <strong>26633399</strong> · As of <code>2026-12-15T04:46:44.552447+00:00</code> ·
-      ETH/USD (Chainlink): <strong>$1,376.24</strong> ·
+      Block <strong>26633893</strong> · As of <code>2026-12-15T06:25:28.158500+00:00</code> ·
+      ETH/USD (Chainlink): <strong>$1,372.99</strong> ·
       Machine-readable feed: <a href="feed.json"><code>feed.json</code></a> ·
-      Source: <a href="https://github.com/wuhuplus-svg/lido-stvaults-risk-mcp">GitHub (MIT, Zero-Custody MCP)</a>
+      Source: <a href="https://github.com/wuhuplus-svg/lido-stvaults-risk-mcp">GitHub v0.2.0 (MIT, Zero-Custody MCP)</a>
     </div>
     <div class="grid">
       <div class="card">
         <div class="k">Connected Lido V3 stVaults</div>
         <div class="v">24 Vaults (17,052.2 ETH)</div>
-        <div class="note">Minted: 5,648.4 stETH · Merkle Proofs: 24/24 verified</div>
+        <div class="note">Minted: 5,648.4 stETH · 336 14d Merkle leaves verified</div>
       </div>
       <div class="card">
-        <div class="k">LazyOracle On-Chain Staleness</div>
+        <div class="k">Staleness &amp; Deposit Pauses</div>
         <div class="v" style="color:#f59e0b">21/24 (87.5%) Stale</div>
-        <div class="note">Active 72h Quarantine: 32.01 ETH · Bad debt: 0.0 ETH</div>
+        <div class="note">2 paused · 2.898 ETH ($3,979) settleable fees</div>
       </div>
       <div class="card">
         <div class="k">WithdrawalQueue Unfinalized</div>
-        <div class="v" style="color:#ef4444">307,995 stETH</div>
-        <div class="note">856 reqs vs 2,070 buffered ETH (148.81x)</div>
+        <div class="v" style="color:#ef4444">308,022 stETH</div>
+        <div class="note">860 reqs vs 2,100 buffered ETH (146.67x)</div>
       </div>
       <div class="card">
-        <div class="k">1,000 stETH Optimal Exit Route</div>
-        <div class="v" style="color:#10b981">8.44 bps</div>
-        <div class="note">WITHDRAWAL_QUEUE_1TO1 (Queue wait cost: 5.31 bps)</div>
+        <div class="k">1,000 stETH Optimal Exit</div>
+        <div class="v" style="color:#10b981">8.6 bps</div>
+        <div class="note">WITHDRAWAL_QUEUE_1TO1 · Fluid live cap: 712 stETH</div>
       </div>
     </div>
 
-    <h2>Active stETH-Minting stVaults — Forced-Rebalance Buffers</h2>
+    <h2>Active stETH-Minting stVaults — Rebalance Buffers &amp; Beacon Deposit Status</h2>
     <table>
       <thead>
         <tr>
-          <th>stVault Address</th><th>Tier</th><th>Total Value</th><th>Minted stETH Share</th>
-          <th>Reserve / FRT</th><th>Drawdown to Rebalance</th><th>On-Chain Report</th>
+          <th>stVault Address</th><th>Tier</th><th>Total Value</th><th>Minted stETH</th>
+          <th>Reserve / FRT</th><th>Rebalance Buffer</th><th>Beacon Deposits &amp; Fees</th><th>On-Chain Report</th>
         </tr>
       </thead>
       <tbody>
-        <tr><td><code>0xd402937b3Ff3c187f727C1146a9E846275E9F711</code></td><td>29</td><td>5,857.76 ETH</td><td>5,445.73 stETH (96.41%)</td><td>7.03% / 4.75%</td><td>-2.40% (-140.46 ETH)</td><td><span style='color:#f59e0b'>19.0d stale</span></td></tr><tr><td><code>0x82d528a9182Cfe8f2A58203687d1Adb46a4c7604</code></td><td>19</td><td>113.71 ETH</td><td>104.36 stETH (1.85%)</td><td>8.22% / 4.75%</td><td>-3.65% (-4.15 ETH)</td><td><span style='color:#f59e0b'>4.0d stale</span></td></tr><tr><td><code>0xdF4c8dee68609920FB006ab28c30de469f2ff739</code></td><td>15</td><td>59.30 ETH</td><td>54.47 stETH (0.96%)</td><td>8.16% / 3.25%</td><td>-5.07% (-3.01 ETH)</td><td><span style='color:#f59e0b'>4.0d stale</span></td></tr><tr><td><code>0xA24852F6bD28E260AD1B1225aFDA5C8CDA6824b9</code></td><td>160</td><td>49.28 ETH</td><td>43.80 stETH (0.78%)</td><td>11.13% / 4.75%</td><td>-6.70% (-3.30 ETH)</td><td><span style='color:#f59e0b'>33.0d stale</span></td></tr><tr><td><code>0xA64d1B8FE9d250518d456AF723f34fd9c4C4E6Df</code></td><td>0</td><td>1.00 ETH</td><td>0.00 stETH (0.0%)</td><td>100.00% / 49.75%</td><td>-100.00% (-1.00 ETH)</td><td><span style='color:#f59e0b'>127.0d stale</span></td></tr>
+        <tr><td><code>0xd402937b3Ff3c187f727C1146a9E846275E9F711</code></td><td>29</td><td>5,857.76 ETH</td><td>5,445.73 stETH (96.41%)</td><td>7.03% / 4.75%</td><td>-2.40%</td><td><span style='color:#ef4444;font-weight:700'>PAUSED</span> (2.689 ETH fee)</td><td><span style='color:#f59e0b'>19.0d stale</span></td></tr><tr><td><code>0x82d528a9182Cfe8f2A58203687d1Adb46a4c7604</code></td><td>19</td><td>113.71 ETH</td><td>104.36 stETH (1.85%)</td><td>8.22% / 4.75%</td><td>-3.65%</td><td><span style='color:#10b981'>Active</span> (0.044 ETH fee)</td><td><span style='color:#f59e0b'>4.0d stale</span></td></tr><tr><td><code>0xdF4c8dee68609920FB006ab28c30de469f2ff739</code></td><td>15</td><td>59.30 ETH</td><td>54.47 stETH (0.96%)</td><td>8.16% / 3.25%</td><td>-5.07%</td><td><span style='color:#10b981'>Active</span> (0.000 ETH fee)</td><td><span style='color:#f59e0b'>4.0d stale</span></td></tr><tr><td><code>0xA24852F6bD28E260AD1B1225aFDA5C8CDA6824b9</code></td><td>160</td><td>49.28 ETH</td><td>43.80 stETH (0.78%)</td><td>11.13% / 4.75%</td><td>-6.70%</td><td><span style='color:#10b981'>Active</span> (0.056 ETH fee)</td><td><span style='color:#f59e0b'>33.0d stale</span></td></tr><tr><td><code>0xA64d1B8FE9d250518d456AF723f34fd9c4C4E6Df</code></td><td>0</td><td>1.00 ETH</td><td>0.00 stETH (0.0%)</td><td>100.00% / 49.75%</td><td>-100.00%</td><td><span style='color:#10b981'>Active</span> (0.000 ETH fee)</td><td><span style='color:#f59e0b'>127.0d stale</span></td></tr>
       </tbody>
     </table>
 
-    <h2>Live On-Chain Forensic Charts</h2>
+    <h2>Live On-Chain &amp; 14-Day Verified IPFS Merkle Charts</h2>
     <img src="assets/01_stvaults_staleness_and_reserve_buffers.svg" alt="stVaults Forced-Rebalance Buffers"/>
+    <img src="assets/04_stvaults_14d_verified_ipfs_history.svg" alt="14-Day Verified IPFS Merkle History"/>
     <img src="assets/02_withdrawal_queue_vs_dex_liquidity.svg" alt="WithdrawalQueue vs DEX Liquidity"/>
     <img src="assets/03_multi_dex_exit_slippage_curve.svg" alt="Multi-DEX Slippage Curve"/>
 
     <div class="sub">
       Dual Governance State: <strong>Normal</strong> ·
-      RageQuit Support: <strong>0.0000%</strong> (0.0 stETH locked;
-      96,424 stETH to 1.0% First Seal).
-      Method caveat: All metrics derive strictly from public Ethereum Mainnet JSON-RPC and verified LazyOracle IPFS Merkle trees; zero private keys or off-chain identity guesses.
+      RageQuit Support: <strong>0.000000%</strong>
+      (96,424 stETH to 1.0% First Seal).
+      Method caveat: All metrics derive strictly from block-pinned Ethereum Mainnet JSON-RPC and cryptographically verified LazyOracle IPFS Merkle trees; zero private keys or off-chain identity guesses.
     </div>
   </div>
 </body>

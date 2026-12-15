@@ -86,6 +86,36 @@ class StVaultsDuckDB:
                 )
         self.conn.executemany("INSERT INTO dex_quotes VALUES (?, ?, ?, ?, ?)", q_rows)
 
+        if snap.get("ipfs_history"):
+            self.conn.execute(
+                """
+                CREATE OR REPLACE TABLE ipfs_history (
+                    cid VARCHAR,
+                    date_utc VARCHAR,
+                    timestamp BIGINT,
+                    vaults_count INTEGER,
+                    leaves_merkle_verified INTEGER,
+                    total_ipfs_value_eth DOUBLE,
+                    total_liability_shares DOUBLE,
+                    total_cumulative_lido_fees_eth DOUBLE
+                )
+                """
+            )
+            h_rows = [
+                (
+                    f["cid"],
+                    f["date_utc"],
+                    int(f["timestamp"]),
+                    int(f["vaults_count"]),
+                    int(f["leaves_merkle_verified"]),
+                    float(f["total_ipfs_value_eth"]),
+                    float(f["total_liability_shares"]),
+                    float(f["total_cumulative_lido_fees_eth"]),
+                )
+                for f in snap["ipfs_history"]
+            ]
+            self.conn.executemany("INSERT INTO ipfs_history VALUES (?, ?, ?, ?, ?, ?, ?, ?)", h_rows)
+
     def query_dicts(self, sql: str) -> list[dict[str, Any]]:
         cur = self.conn.execute(sql)
         cols = [d[0] for d in cur.description]

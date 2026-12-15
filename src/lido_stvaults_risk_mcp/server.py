@@ -1,4 +1,4 @@
-"""FastMCP server & CLI for Lido V3 stVaults, LazyOracle Merkle Verification & stETH Exit-Risk Auditing."""
+"""FastMCP server & CLI for Lido V3 stVaults, 14d LazyOracle Merkle Verification & stETH Exit-Risk Auditing."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from fastmcp import FastMCP
 from .analytics import (
     audit_dual_governance_and_stress,
     audit_stvaults_fleet,
+    audit_stvaults_history,
     audit_vault_rebalance_and_tier_risk,
     prepare_lazy_oracle_proof_tx,
     route_steth_exit_vs_queue,
@@ -25,8 +26,8 @@ mcp = FastMCP(
     "lido-stvaults-risk-mcp",
     instructions=(
         "100% read-only, non-custodial risk auditor for Lido V3 stVaults (VaultHub, OperatorGrid, "
-        "LazyOracle IPFS Merkle proofs), stETH WithdrawalQueue vs multi-DEX exit routing, and Dual "
-        "Governance rage-quit thresholds on Ethereum Mainnet. Never handles private keys."
+        "14-day LazyOracle IPFS Merkle proof chains, fee obligations & beacon deposit pauses), stETH "
+        "WithdrawalQueue vs multi-DEX exit routing, and Dual Governance risk. Never handles private keys."
     ),
 )
 
@@ -39,23 +40,34 @@ def _get_snapshot(refresh: bool = False) -> dict[str, Any]:
 
 @mcp.tool()
 def tool_audit_stvaults_fleet(refresh: bool = False) -> dict[str, Any]:
-    """Audit all Mainnet Lido V3 stVaults, verify LazyOracle IPFS Merkle proofs, and quantify report staleness."""
+    """Audit all Mainnet Lido V3 stVaults, obligations, beacon deposit pauses & LazyOracle IPFS staleness."""
     return audit_stvaults_fleet(_get_snapshot(refresh))
 
 
 @mcp.tool()
+def tool_audit_stvaults_history(refresh: bool = False) -> dict[str, Any]:
+    """Verify and analyze the 14-day LazyOracle prevTreeCID IPFS Merkle history chain (TVL & fee velocity)."""
+    return audit_stvaults_history(_get_snapshot(refresh))
+
+
+@mcp.tool()
 def tool_audit_vault_rebalance_and_tier_risk(refresh: bool = False) -> dict[str, Any]:
-    """Compute Forced-Rebalance drawdown buffers, debt HHI concentration, and OperatorGrid tier utilization."""
+    """Compute Forced-Rebalance drawdown buffers, debt HHI concentration, and OperatorGrid tier sync."""
     return audit_vault_rebalance_and_tier_risk(_get_snapshot(refresh))
 
 
 @mcp.tool()
 def tool_prepare_lazy_oracle_proof_tx(
     vault_address: str | None = None,
+    include_fee_settlement: bool = True,
     refresh: bool = False,
 ) -> dict[str, Any]:
-    """Verify IPFS Merkle proof and prepare live-simulated unsigned LazyOracle.updateVaultData calldata & Safe JSON."""
-    return prepare_lazy_oracle_proof_tx(_get_snapshot(refresh), vault_address=vault_address)
+    """Verify IPFS Merkle proof and prepare unsigned LazyOracle.updateVaultData (+ settleLidoFees) Safe batch."""
+    return prepare_lazy_oracle_proof_tx(
+        _get_snapshot(refresh),
+        vault_address=vault_address,
+        include_fee_settlement=include_fee_settlement,
+    )
 
 
 @mcp.tool()
@@ -105,6 +117,7 @@ def run_full_audit(
 
     report: dict[str, Any] = {
         "stvaults_fleet": audit_stvaults_fleet(snap),
+        "stvaults_history_14d": audit_stvaults_history(snap),
         "rebalance_and_tiers": audit_vault_rebalance_and_tier_risk(snap),
         "sample_unsigned_proof_tx": prepare_lazy_oracle_proof_tx(snap),
         "exit_routing_1000_steth": route_steth_exit_vs_queue(snap, exit_size_steth=1000.0),
@@ -126,16 +139,16 @@ def run_full_audit(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Lido V3 stVaults, LazyOracle Merkle Verifier & stETH Exit-Risk MCP"
+        description="Lido V3 stVaults, 14d LazyOracle Merkle Verifier & stETH Exit-Risk MCP (v0.2.0)"
     )
     parser.add_argument("--demo", action="store_true", help="Run full audit from cached/live snapshot")
     parser.add_argument("--refresh", action="store_true", help="Fetch fresh live Ethereum Mainnet + IPFS snapshot")
-    parser.add_argument("--charts", action="store_true", help="Regenerate SVG evidence charts")
+    parser.add_argument("--charts", action="store_true", help="Regenerate 4 SVG evidence charts")
     parser.add_argument("--feed", action="store_true", help="Export docs/feed.json and docs/index.html")
     parser.add_argument(
         "--prepare-proof",
         metavar="VAULT_ADDR",
-        help="Output unsigned LazyOracle.updateVaultData calldata & Safe JSON for a specific stVault",
+        help="Output unsigned LazyOracle.updateVaultData (+ settleLidoFees) Safe JSON for a specific stVault",
     )
     args = parser.parse_args()
 
