@@ -2,6 +2,7 @@
 
 > **Read-only, non-custodial MCP server, CLI, and live cryptographic audit feed for Lido V3 `stVaults` (`VaultHub`, `OperatorGrid`, 14-day `LazyOracle` IPFS Merkle proof chains, quarantine state machine, fee obligations & beacon deposit pauses), `stETH` `WithdrawalQueueERC721` vs. multi-DEX optimal exit routing (`Fluid DEX` + `Curve` + `Uniswap V3`), and `DualGovernance` rage-quit risk on Ethereum Mainnet.**
 
+[![CI](https://github.com/wuhuplus-svg/lido-stvaults-risk-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/wuhuplus-svg/lido-stvaults-risk-mcp/actions/workflows/ci.yml)
 [![Version: 0.3.0](https://img.shields.io/badge/version-0.3.0-0ea5e9.svg)](https://github.com/wuhuplus-svg/lido-stvaults-risk-mcp/releases)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
