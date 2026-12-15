@@ -19,6 +19,7 @@ class StVaultsDuckDB:
             CREATE OR REPLACE TABLE stvaults (
                 vault VARCHAR,
                 node_operator VARCHAR,
+                operator_grid_tier_operator VARCHAR,
                 tier_id INTEGER,
                 reserve_ratio_bp INTEGER,
                 forced_rebalance_threshold_bp INTEGER,
@@ -39,11 +40,12 @@ class StVaultsDuckDB:
             (
                 v["vault"],
                 v["node_operator"],
+                v.get("operator_grid_tier_operator", v["node_operator"]),
                 v["tier_id"],
                 v["reserve_ratio_bp"],
                 v["forced_rebalance_threshold_bp"],
                 v["onchain_total_value_eth"],
-                v["ipfs_leaf"]["ipfs_total_value_eth"],
+                v.get("ipfs_leaf", {}).get("ipfs_total_value_eth", 0.0),
                 v["liability_steth"],
                 v["locked_eth"],
                 v["withdrawable_eth"],
@@ -51,14 +53,15 @@ class StVaultsDuckDB:
                 v["is_healthy"],
                 v["is_report_fresh"],
                 round(v["staleness_seconds"] / 86400.0, 4),
-                v["ipfs_leaf"]["merkle_verified"],
+                bool(v.get("ipfs_leaf", {}).get("merkle_verified", False)),
             )
-            for v in snap["vaults"]
+            for v in snap.get("vaults", [])
         ]
-        self.conn.executemany(
-            "INSERT INTO stvaults VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            v_rows,
-        )
+        if v_rows:
+            self.conn.executemany(
+                "INSERT INTO stvaults VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                v_rows,
+            )
 
         self.conn.execute(
             """
@@ -72,7 +75,7 @@ class StVaultsDuckDB:
             """
         )
         q_rows = []
-        for row in snap["dex_quote_grid"]:
+        for row in snap.get("dex_quote_grid", []):
             amt = float(row["input_steth"])
             for venue, info in row["venues"].items():
                 q_rows.append(
@@ -84,36 +87,37 @@ class StVaultsDuckDB:
                         float(info["discount_plus_slippage_bps"] or 0.0),
                     )
                 )
-        self.conn.executemany("INSERT INTO dex_quotes VALUES (?, ?, ?, ?, ?)", q_rows)
+        if q_rows:
+            self.conn.executemany("INSERT INTO dex_quotes VALUES (?, ?, ?, ?, ?)", q_rows)
 
-        if snap.get("ipfs_history"):
-            self.conn.execute(
-                """
-                CREATE OR REPLACE TABLE ipfs_history (
-                    cid VARCHAR,
-                    date_utc VARCHAR,
-                    timestamp BIGINT,
-                    vaults_count INTEGER,
-                    leaves_merkle_verified INTEGER,
-                    total_ipfs_value_eth DOUBLE,
-                    total_liability_shares DOUBLE,
-                    total_cumulative_lido_fees_eth DOUBLE
-                )
-                """
+        self.conn.execute(
+            """
+            CREATE OR REPLACE TABLE ipfs_history (
+                cid VARCHAR,
+                date_utc VARCHAR,
+                timestamp BIGINT,
+                vaults_count INTEGER,
+                leaves_merkle_verified INTEGER,
+                total_ipfs_value_eth DOUBLE,
+                total_liability_shares DOUBLE,
+                total_cumulative_lido_fees_eth DOUBLE
             )
-            h_rows = [
-                (
-                    f["cid"],
-                    f["date_utc"],
-                    int(f["timestamp"]),
-                    int(f["vaults_count"]),
-                    int(f["leaves_merkle_verified"]),
-                    float(f["total_ipfs_value_eth"]),
-                    float(f["total_liability_shares"]),
-                    float(f["total_cumulative_lido_fees_eth"]),
-                )
-                for f in snap["ipfs_history"]
-            ]
+            """
+        )
+        h_rows = [
+            (
+                f["cid"],
+                f["date_utc"],
+                int(f["timestamp"]),
+                int(f["vaults_count"]),
+                int(f["leaves_merkle_verified"]),
+                float(f["total_ipfs_value_eth"]),
+                float(f["total_liability_shares"]),
+                float(f["total_cumulative_lido_fees_eth"]),
+            )
+            for f in (snap.get("ipfs_history") or [])
+        ]
+        if h_rows:
             self.conn.executemany("INSERT INTO ipfs_history VALUES (?, ?, ?, ?, ?, ?, ?, ?)", h_rows)
 
     def query_dicts(self, sql: str) -> list[dict[str, Any]]:

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lido-stvaults-risk-mcp"
-version = "0.2.0"
+version = "0.3.0"
 description = "100% non-custodial MCP server, CLI, and live cryptographic audit feed for Lido V3 stVaults (VaultHub, OperatorGrid, LazyOracle IPFS Merkle proofs), stETH WithdrawalQueue vs multi-DEX exit routing, and Dual Governance risk."
 readme = "README.md"
 license = "MIT"

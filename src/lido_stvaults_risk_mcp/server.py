@@ -74,7 +74,8 @@ def tool_prepare_lazy_oracle_proof_tx(
 def tool_route_steth_exit_vs_queue(
     exit_size_steth: float = 1000.0,
     estimated_queue_wait_days: float | None = None,
-    staking_apr_pct: float = 2.85,
+    staking_apr_pct: float | None = None,
+    gas_price_gwei: float | None = None,
     refresh: bool = False,
 ) -> dict[str, Any]:
     """Compare Lido WithdrawalQueue 1:1 redemption backlog against optimal multi-DEX instant exit routing."""
@@ -83,6 +84,7 @@ def tool_route_steth_exit_vs_queue(
         exit_size_steth=exit_size_steth,
         estimated_queue_wait_days=estimated_queue_wait_days,
         staking_apr_pct=staking_apr_pct,
+        gas_price_gwei=gas_price_gwei,
     )
 
 
@@ -139,7 +141,7 @@ def run_full_audit(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Lido V3 stVaults, 14d LazyOracle Merkle Verifier & stETH Exit-Risk MCP (v0.2.0)"
+        description="Lido V3 stVaults, 14d LazyOracle Merkle Verifier & stETH Exit-Risk MCP (v0.3.0)"
     )
     parser.add_argument("--demo", action="store_true", help="Run full audit from cached/live snapshot")
     parser.add_argument("--refresh", action="store_true", help="Fetch fresh live Ethereum Mainnet + IPFS snapshot")
@@ -152,7 +154,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    if args.prepare_proof:
+    if args.prepare_proof is not None:
         snap = _get_snapshot(refresh=args.refresh)
         print(json.dumps(prepare_lazy_oracle_proof_tx(snap, args.prepare_proof), indent=2))
     elif args.demo or args.refresh or args.charts or args.feed:

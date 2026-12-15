@@ -1,9 +1,16 @@
-"""Read-only live Ethereum Mainnet & 14-day CIDv0-verified IPFS Merkle history collector (v0.2.0)."""
+"""Read-only live Ethereum Mainnet & 14-day CID-verified IPFS Merkle history collector (v0.3.0)."""
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import json
+import math
+import os
+import re
+import socket
+import ssl
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -18,7 +25,9 @@ from .merkle import (
     encode_update_vault_data_calldata,
     extract_merkle_proof,
     keccak256,
+    parse_address_bytes,
     parse_bytes32,
+    to_checksum_address,
     validate_ipfs_cid,
     verify_ipfs_cid_bytes,
     verify_oz_merkle_proof,
@@ -26,9 +35,17 @@ from .merkle import (
 
 RPC_ENDPOINTS = (
     "https://ethereum-rpc.publicnode.com",
+    "https://eth.drpc.org",
     "https://eth.llamarpc.com",
     "https://1rpc.io/eth",
 )
+
+RPC_MAX_BATCH_SIZE: dict[str, int] = {
+    "https://ethereum-rpc.publicnode.com": 35,
+    "https://eth.drpc.org": 25,
+    "https://eth.llamarpc.com": 20,
+    "https://1rpc.io/eth": 10,
+}
 
 IPFS_GATEWAYS = (
     "https://gateway.pinata.cloud/ipfs/",
@@ -38,7 +55,12 @@ IPFS_GATEWAYS = (
 )
 
 MAX_IPFS_BYTES = 10 * 1024 * 1024  # Hard 10 MiB ceiling
+MAX_REDIRECT_BODY_BYTES = 64 * 1024  # Hard 64 KiB cap on 3xx redirect bodies
+MAX_REDIRECTS = 5
 UINT256_MAX = (1 << 256) - 1
+UINT48_MAX = (1 << 48) - 1
+MAX_SANE_TOTAL_VALUE = (1 << 96) - 1
+REPORT_FRESHNESS_DELTA_SEC = 172_800  # 2 days (VaultHub.REPORT_FRESHNESS_DELTA)
 DEFAULT_HISTORY_FRAMES = 14
 
 ADDRESSES = {
@@ -69,39 +91,215 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SNAPSHOT_PATH = REPO_ROOT / "data" / "live_snapshot.json"
 DEFAULT_IPFS_HISTORY_CACHE_PATH = REPO_ROOT / "data" / "ipfs_history_cache.json"
 
+_NUMERIC_LABEL_RE = re.compile(r"\A(?:0x[0-9a-f]+|[0-9]+)\Z")
 
-def validate_https_url(url: str) -> None:
-    """Enforce HTTPS scheme and block localhost / private / link-local / loopback IP targets."""
-    parsed = urllib.parse.urlparse(url)
-    if parsed.scheme != "https":
-        raise ValueError(f"HTTPS required; rejected non-HTTPS URL: {url!r}")
-    host = (parsed.hostname or "").strip().lower()
-    if not host or host == "localhost" or host.endswith((".localhost", ".local")):
-        raise ValueError(f"Rejected unsafe or local hostname in URL: {url!r}")
+
+def _atomic_write_text(path: Path, content: str) -> None:
+    """Atomically write UTF-8 text via temp file + fsync + os.replace."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: str | None = None
     try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
-        return
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=str(path.parent),
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as fh:
+            tmp_path = fh.name
+            fh.write(content)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        raise
+
+
+def _validate_global_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address, url: str) -> None:
+    """Enforce strictly global, non-private, non-CGNAT, non-loopback IP (including IPv4-mapped IPv6)."""
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        _validate_global_ip(ip.ipv4_mapped, url)
     if (
-        ip.is_private
+        not ip.is_global
+        or ip.is_private
         or ip.is_loopback
         or ip.is_link_local
         or ip.is_multicast
         or ip.is_reserved
         or ip.is_unspecified
     ):
-        raise ValueError(f"Rejected private/non-global IP target in URL: {url!r}")
+        raise ValueError(f"Rejected non-global/private/CGNAT IP target ({ip}) in URL: {url!r}")
+
+
+def _is_obfuscated_numeric_ip_host(host: str) -> bool:
+    """Detect POSIX inet_aton numeric IP aliases (127.1, 2130706433, 0x7f000001, 0177.0.0.1)."""
+    labels = host.split(".")
+    if not (1 <= len(labels) <= 4):
+        return False
+    return all(bool(_NUMERIC_LABEL_RE.match(lbl)) for lbl in labels)
+
+
+def validate_https_url(url: str) -> list[str]:
+    """Enforce HTTPS, reject local/obfuscated/CGNAT/private hosts, resolve DNS A/AAAA, return validated IPs."""
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError(f"Invalid empty URL: {url!r}")
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https":
+        raise ValueError(f"HTTPS required; rejected non-HTTPS URL: {url!r}")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError(f"Embedded credentials rejected in URL: {url!r}")
+
+    raw_host = (parsed.hostname or "").strip().lower()
+    host = raw_host.rstrip(".")
+    if (
+        not host
+        or host == "localhost"
+        or host.endswith((".localhost", ".local", ".internal"))
+    ):
+        raise ValueError(f"Rejected unsafe or local hostname in URL: {url!r}")
+
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        ip = None
+
+    if ip is not None:
+        _validate_global_ip(ip, url)
+        return [str(ip)]
+
+    if _is_obfuscated_numeric_ip_host(host):
+        raise ValueError(f"Rejected obfuscated numeric IP alias in URL: {url!r}")
+
+    port = parsed.port or 443
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise ValueError(f"DNS resolution failed for host {host!r} in URL {url!r}: {exc}") from exc
+
+    resolved_ips: list[str] = []
+    seen_ips: set[str] = set()
+    for _family, _socktype, _proto, _canonname, sockaddr in infos:
+        ip_str = str(sockaddr[0])
+        if ip_str in seen_ips:
+            continue
+        seen_ips.add(ip_str)
+        _validate_global_ip(ipaddress.ip_address(ip_str), url)
+        resolved_ips.append(ip_str)
+
+    if not resolved_ips:
+        raise ValueError(f"No valid global IP addresses resolved for host {host!r}")
+    return resolved_ips
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPSConnection that validates global destination IPs and pins TCP connect when direct."""
+
+    def connect(self) -> None:
+        if self._tunnel_host:
+            tunnel_port = self._tunnel_port or 443
+            validate_https_url(f"https://{self._tunnel_host}:{tunnel_port}/")
+            raw_sock = socket.create_connection(
+                (self.host, self.port), self.timeout, self.source_address
+            )
+            try:
+                self.sock = raw_sock
+                self._tunnel()
+                self.sock = self._context.wrap_socket(
+                    self.sock, server_hostname=self._tunnel_host
+                )
+            except Exception:
+                raw_sock.close()
+                raise
+            return
+
+        port = self.port or 443
+        pinned_ips = validate_https_url(f"https://{self.host}:{port}/")
+        last_err: OSError | None = None
+        raw_sock = None
+        for ip_str in pinned_ips:
+            try:
+                raw_sock = socket.create_connection((ip_str, port), self.timeout, self.source_address)
+                break
+            except OSError as exc:
+                last_err = exc
+        if raw_sock is None:
+            raise last_err or OSError(f"Failed to connect to pinned IP for {self.host}")
+        try:
+            self.sock = self._context.wrap_socket(raw_sock, server_hostname=self.host)
+        except Exception:
+            raw_sock.close()
+            raise
+
+
+class _SafeHTTPSHandler(urllib.request.HTTPSHandler):
+    """HTTPS-only handler backed by _PinnedHTTPSConnection (TLS SNI + pinned global IP)."""
+
+    def __init__(self) -> None:
+        super().__init__(context=ssl.create_default_context())
+
+    def https_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:  # type: ignore[override]
+        return self.do_open(_PinnedHTTPSConnection, req, context=self._context)
+
+
+class _RejectHTTPHandler(urllib.request.BaseHandler):
+    """Explicitly reject any plain HTTP request."""
+
+    def http_open(self, req: urllib.request.Request) -> Any:
+        raise ValueError(f"HTTPS required; rejected plain HTTP request: {req.full_url!r}")
 
 
 class _SafeHTTPSRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Block HTTP protocol downgrades and private-IP redirects on 301/302/307/308."""
+    """Block HTTP downgrades, validate redirect target DNS/IP, and cap/close 3xx bodies (<= 64 KiB)."""
+
+    max_redirections = MAX_REDIRECTS
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
         validate_https_url(newurl)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
+    def http_error_302(self, req, fp, code, msg, headers):  # type: ignore[override]
+        if "location" in headers:
+            newurl = headers["location"]
+        elif "uri" in headers:
+            newurl = headers["uri"]
+        else:
+            return
+        newurl = urllib.parse.urljoin(req.full_url, newurl)
+        validate_https_url(newurl)
 
-_SAFE_OPENER = urllib.request.build_opener(_SafeHTTPSRedirectHandler())
+        # Drain at most MAX_REDIRECT_BODY_BYTES and close the redirect body immediately.
+        if fp is not None:
+            try:
+                fp.read(MAX_REDIRECT_BODY_BYTES)
+            finally:
+                fp.close()
+
+        new_req = self.redirect_request(req, fp, code, msg, headers, newurl)
+        if new_req is None:
+            return
+        visited = getattr(req, "redirect_dict", {})
+        if len(visited) >= self.max_redirections or visited.get(newurl, 0) >= 2:
+            raise urllib.error.HTTPError(
+                req.full_url, code, f"{self.inf_msg}{msg}", headers, None
+            )
+        new_req.redirect_dict = visited  # type: ignore[attr-defined]
+        visited[newurl] = visited.get(newurl, 0) + 1
+        return self.parent.open(new_req, timeout=req.timeout)
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
+
+
+_SAFE_OPENER = urllib.request.build_opener(
+    _RejectHTTPHandler(),
+    _SafeHTTPSHandler(),
+    _SafeHTTPSRedirectHandler(),
+)
 
 
 def _sel(sig: str) -> str:
@@ -109,7 +307,7 @@ def _sel(sig: str) -> str:
 
 
 def _arg_addr(addr: str) -> str:
-    return addr.lower().removeprefix("0x").rjust(64, "0")
+    return parse_address_bytes(addr).hex().rjust(64, "0")
 
 
 def _arg_u256(val: int) -> str:
@@ -127,7 +325,7 @@ def _https_bytes(
     max_bytes: int = MAX_IPFS_BYTES,
 ) -> bytes:
     validate_https_url(url)
-    headers = {"User-Agent": "lido-stvaults-risk-mcp/0.2", "Accept": "application/json"}
+    headers = {"User-Agent": "lido-stvaults-risk-mcp/0.3", "Accept": "application/json"}
     data = None
     if body is not None:
         headers["Content-Type"] = "application/json"
@@ -151,14 +349,28 @@ def _https_json(
 
 
 def _is_evm_revert_error(err: Any) -> bool:
-    """Distinguish genuine EVM execution reverts from RPC rate-limits or upstream node failures."""
+    """Distinguish genuine EVM execution reverts from RPC rate-limits, gas-cap, or node outages."""
     if not isinstance(err, dict):
         return False
     code = err.get("code")
     msg = str(err.get("message") or "").lower()
-    if any(tok in msg for tok in ("rate", "limit", "timeout", "too many", "unavailable", "capacity")):
+    if code == 3 or "execution reverted" in msg or "invalid opcode" in msg:
+        return True
+    if any(
+        tok in msg
+        for tok in (
+            "rate",
+            "limit",
+            "timeout",
+            "too many",
+            "unavailable",
+            "capacity",
+            "gas required exceeds allowance",
+            "out of gas",
+        )
+    ):
         return False
-    return code == 3 or any(tok in msg for tok in ("revert", "execution", "out of gas", "invalid opcode"))
+    return "revert" in msg
 
 
 def _rpc_batch(
@@ -167,6 +379,13 @@ def _rpc_batch(
     preferred_rpc: str | None = None,
     allow_call_errors: set[int] | None = None,
 ) -> tuple[dict[int, Any], str]:
+    if not calls:
+        return {}, preferred_rpc or RPC_ENDPOINTS[0]
+
+    call_ids = [c.get("id") for c in calls]
+    if len(set(call_ids)) != len(call_ids):
+        raise ValueError("Duplicate JSON-RPC batch call IDs detected in _rpc_batch")
+
     out: dict[int, Any] = {}
     allowed_err_ids = allow_call_errors or set()
     endpoints = list(RPC_ENDPOINTS)
@@ -177,31 +396,40 @@ def _rpc_batch(
     used_rpc = endpoints[0]
     for i in range(0, len(calls), chunk_size):
         chunk = calls[i : i + chunk_size]
-        expected_ids = {c["id"] for c in chunk}
         last_err: Exception | None = None
         chunk_map: dict[int, Any] | None = None
 
         for rpc in endpoints:
+            rpc_limit = max(1, min(chunk_size, RPC_MAX_BATCH_SIZE.get(rpc, chunk_size)))
             try:
-                res = _https_json(rpc, chunk, timeout=18)
                 parsed_chunk: dict[int, Any] = {}
-                if isinstance(res, list):
-                    for item in res:
-                        if isinstance(item, dict) and item.get("id") in expected_ids:
-                            parsed_chunk[item["id"]] = item
-                elif isinstance(res, dict) and res.get("id") in expected_ids and len(expected_ids) == 1:
-                    parsed_chunk[res["id"]] = res
-                else:
-                    raise ValueError(f"Invalid JSON-RPC batch response from {rpc}: {str(res)[:160]}")
-
-                if set(parsed_chunk.keys()) != expected_ids:
-                    raise ValueError(f"Incomplete JSON-RPC batch response from {rpc}")
-
-                for cid, item in parsed_chunk.items():
-                    if "error" in item and (
-                        cid not in allowed_err_ids or not _is_evm_revert_error(item["error"])
+                for sub_i in range(0, len(chunk), rpc_limit):
+                    sub_chunk = chunk[sub_i : sub_i + rpc_limit]
+                    expected_ids = {c["id"] for c in sub_chunk}
+                    res = _https_json(rpc, sub_chunk, timeout=18)
+                    sub_parsed: dict[int, Any] = {}
+                    if isinstance(res, list):
+                        for item in res:
+                            if isinstance(item, dict) and item.get("id") in expected_ids:
+                                sub_parsed[item["id"]] = item
+                    elif (
+                        isinstance(res, dict)
+                        and res.get("id") in expected_ids
+                        and len(expected_ids) == 1
                     ):
-                        raise ValueError(f"RPC call id={cid} error on {rpc}: {item['error']}")
+                        sub_parsed[res["id"]] = res
+                    else:
+                        raise ValueError(f"Invalid JSON-RPC batch response from {rpc}: {str(res)[:160]}")
+
+                    if set(sub_parsed.keys()) != expected_ids:
+                        raise ValueError(f"Incomplete JSON-RPC batch response from {rpc}")
+
+                    for cid, item in sub_parsed.items():
+                        if "error" in item and (
+                            cid not in allowed_err_ids or not _is_evm_revert_error(item["error"])
+                        ):
+                            raise ValueError(f"RPC call id={cid} error on {rpc}: {item['error']}")
+                    parsed_chunk.update(sub_parsed)
 
                 chunk_map = parsed_chunk
                 used_rpc = rpc
@@ -215,60 +443,67 @@ def _rpc_batch(
     return out, used_rpc
 
 
-def _fetch_ipfs_tree_doc(cid: str, expected_root: str | None = None) -> tuple[dict[str, Any], str]:
-    """Fetch IPFS report and verify BOTH its CIDv0 UnixFS SHA-256 content hash AND Merkle treeRoot."""
-    safe_cid = validate_ipfs_cid(cid)
-    exp_bytes = parse_bytes32(expected_root) if expected_root is not None else None
-    last_err: Exception | None = None
-    for gw in IPFS_GATEWAYS:
-        url = gw + safe_cid
-        try:
-            raw_bytes = _https_bytes(url, timeout=15, max_bytes=MAX_IPFS_BYTES)
-            if not verify_ipfs_cid_bytes(safe_cid, raw_bytes):
-                raise ValueError(f"CIDv0 UnixFS SHA-256 content-hash mismatch for {safe_cid} from {gw}")
-            payload = json.loads(raw_bytes.decode("utf-8"))
-            tree = payload.get("tree") or []
-            if not tree:
-                raise ValueError("IPFS payload missing Merkle tree array")
-            actual_bytes = parse_bytes32(str(tree[0]))
-            if exp_bytes is not None and actual_bytes != exp_bytes:
-                raise ValueError(
-                    f"IPFS tree[0] mismatch: got 0x{actual_bytes.hex()}, expected 0x{exp_bytes.hex()}"
-                )
-            return payload, gw
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError, ValueError) as exc:
-            last_err = exc
-    raise RuntimeError(f"Failed to fetch CID-verified IPFS report {safe_cid}: {last_err}")
-
-
 def _verify_all_tree_leaves(payload: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], str]:
-    """Verify 100% of OpenZeppelin double-keccak256 leaves in an IPFS StandardMerkleTree document."""
-    tree_nodes: list[str] = payload.get("tree") or []
-    if not tree_nodes:
-        raise ValueError("Missing tree array in IPFS report")
+    """Verify structural completeness + 100% of OpenZeppelin double-keccak256 leaves in an IPFS Merkle doc."""
+    if not isinstance(payload, dict) or not payload:
+        raise ValueError("IPFS Merkle tree payload must be a non-empty JSON object")
+    tree_nodes = payload.get("tree")
+    if not isinstance(tree_nodes, list) or not tree_nodes:
+        raise ValueError("Missing or invalid tree array in IPFS report")
     root_hex = "0x" + parse_bytes32(str(tree_nodes[0])).hex()
-    values = payload.get("values") or []
+
+    values = payload.get("values")
+    if not isinstance(values, list) or len(values) == 0:
+        raise ValueError("IPFS report values array must be a non-empty list")
     if len(values) > 10_000:
         raise ValueError(f"Unexpectedly large IPFS values array: {len(values)}")
 
+    expected_tree_len = 2 * len(values) - 1
+    if len(tree_nodes) != expected_tree_len:
+        raise ValueError(
+            f"Malformed Merkle tree length: got {len(tree_nodes)}, expected {expected_tree_len} for {len(values)} leaves"
+        )
+    leaf_start_idx = len(tree_nodes) - len(values)
+
     leaves: dict[str, dict[str, Any]] = {}
+    seen_tree_indices: set[int] = set()
     for entry in values:
+        if not isinstance(entry, dict) or "value" not in entry or "treeIndex" not in entry:
+            raise ValueError("Malformed leaf entry in IPFS report")
         vals = entry["value"]
-        v_addr = str(vals[0]).lower()
+        raw_t_idx = entry["treeIndex"]
+        if not isinstance(vals, list) or len(vals) < 6:
+            raise ValueError("Malformed leaf value tuple in IPFS report")
+        if isinstance(raw_t_idx, bool) or not isinstance(raw_t_idx, int) or raw_t_idx < 0:
+            raise ValueError(f"Invalid leaf treeIndex: {raw_t_idx!r}")
+        t_idx = raw_t_idx
+        if t_idx < leaf_start_idx or t_idx >= len(tree_nodes):
+            raise ValueError(
+                f"Invalid leaf treeIndex {t_idx}: must be in leaf range [{leaf_start_idx}, {len(tree_nodes) - 1}]"
+            )
+        if t_idx in seen_tree_indices:
+            raise ValueError(f"Duplicate leaf treeIndex in IPFS Merkle report: {t_idx}")
+        seen_tree_indices.add(t_idx)
+
+        v_addr = "0x" + parse_address_bytes(str(vals[0])).hex()
+        v_checksum = to_checksum_address(v_addr)
         if v_addr in leaves:
             raise ValueError(f"Duplicate vault leaf in IPFS Merkle report: {v_addr}")
-        t_val = int(vals[1])
-        cum_fees = int(vals[2])
-        liab_sh = int(vals[3])
-        max_liab_sh = int(vals[4])
-        slash_res = int(vals[5])
-        t_idx = int(entry["treeIndex"])
+        try:
+            t_val = int(vals[1])
+            cum_fees = int(vals[2])
+            liab_sh = int(vals[3])
+            max_liab_sh = int(vals[4])
+            slash_res = int(vals[5])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid integer field in leaf for {v_addr}: {exc}") from exc
+
         leaf_hash = compute_oz_leaf_hash(v_addr, t_val, cum_fees, liab_sh, max_liab_sh, slash_res)
         proof = extract_merkle_proof(tree_nodes, t_idx)
         if not verify_oz_merkle_proof(proof, root_hex, leaf_hash):
             raise ValueError(f"Cryptographic Merkle proof verification failed for vault {v_addr}")
         leaves[v_addr] = {
-            "checksum_address": str(vals[0]),
+            "checksum_address": v_checksum,
             "ipfs_total_value_wei": t_val,
             "ipfs_cumulative_lido_fees_wei": cum_fees,
             "ipfs_liability_shares_wei": liab_sh,
@@ -282,22 +517,118 @@ def _verify_all_tree_leaves(payload: dict[str, Any]) -> tuple[dict[str, dict[str
     return leaves, root_hex
 
 
+def _fetch_ipfs_tree_doc(cid: str, expected_root: str | None = None) -> tuple[dict[str, Any], str]:
+    """Fetch IPFS report and verify CID SHA-256 content hash (+ on-chain expected_root fallback if non-standard chunking)."""
+    safe_cid = validate_ipfs_cid(cid)
+    exp_bytes = parse_bytes32(expected_root) if expected_root is not None else None
+    last_err: Exception | None = None
+    for gw in IPFS_GATEWAYS:
+        url = gw + safe_cid
+        try:
+            raw_bytes = _https_bytes(url, timeout=15, max_bytes=MAX_IPFS_BYTES)
+            used_root_fallback = False
+            try:
+                cid_match = verify_ipfs_cid_bytes(safe_cid, raw_bytes)
+            except ValueError:
+                if exp_bytes is None:
+                    raise
+                cid_match = False
+                used_root_fallback = True
+
+            if not cid_match and not used_root_fallback:
+                raise ValueError(f"CID SHA-256 content-hash mismatch for {safe_cid} from {gw}")
+
+            payload = json.loads(raw_bytes.decode("utf-8"))
+            if not isinstance(payload, dict) or not payload:
+                raise ValueError("IPFS payload root must be a non-empty JSON object")
+            tree = payload.get("tree")
+            if not isinstance(tree, list) or not tree:
+                raise ValueError("IPFS payload missing Merkle tree array")
+            actual_bytes = parse_bytes32(str(tree[0]))
+            if exp_bytes is not None and actual_bytes != exp_bytes:
+                raise ValueError(
+                    f"IPFS tree[0] mismatch: got 0x{actual_bytes.hex()}, expected 0x{exp_bytes.hex()}"
+                )
+            if used_root_fallback:
+                # Non-standard UnixFS chunking on head report: require full structural & 100% leaf verification against on-chain root
+                _verify_all_tree_leaves(payload)
+            return payload, gw
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError, ValueError) as exc:
+            last_err = exc
+    raise RuntimeError(f"Failed to fetch CID-verified IPFS report {safe_cid}: {last_err}")
+
+
 def _is_valid_cached_frame(cached: Any, expected_cid: str, newer_timestamp: int) -> bool:
+    """Strictly validate all 14 required fields of a cached historical IPFS Merkle frame."""
     if not isinstance(cached, dict) or cached.get("cid") != expected_cid:
         return False
     if cached.get("cid_sha256_verified") is not True:
         return False
-    try:
-        parse_bytes32(str(cached.get("tree_root") or ""))
-        prev_raw = cached.get("prev_cid") or ""
-        if prev_raw:
-            validate_ipfs_cid(str(prev_raw))
-        vc = int(cached.get("vaults_count") or 0)
-        lv = int(cached.get("leaves_merkle_verified") or -1)
-        ts = int(cached.get("timestamp") or 0)
-    except (ValueError, TypeError):
+    required_keys = (
+        "cid",
+        "prev_cid",
+        "tree_root",
+        "cid_sha256_verified",
+        "timestamp",
+        "date_utc",
+        "ref_slot",
+        "block_number",
+        "vaults_count",
+        "leaves_merkle_verified",
+        "active_minting_vaults",
+        "total_ipfs_value_eth",
+        "total_liability_shares",
+        "total_cumulative_lido_fees_eth",
+    )
+    if any(k not in cached for k in required_keys):
         return False
-    return vc > 0 and lv == vc and 0 < ts < newer_timestamp
+
+    try:
+        parse_bytes32(str(cached["tree_root"]))
+        prev_raw = cached["prev_cid"]
+        if not isinstance(prev_raw, str):
+            return False
+        if prev_raw:
+            validate_ipfs_cid(prev_raw)
+
+        for int_key in (
+            "timestamp",
+            "ref_slot",
+            "block_number",
+            "vaults_count",
+            "leaves_merkle_verified",
+            "active_minting_vaults",
+        ):
+            val = cached[int_key]
+            if isinstance(val, bool) or not isinstance(val, int):
+                return False
+
+        ts = cached["timestamp"]
+        vc = cached["vaults_count"]
+        lv = cached["leaves_merkle_verified"]
+        amv = cached["active_minting_vaults"]
+        if not (0 < ts < newer_timestamp and vc > 0 and lv == vc and 0 <= amv <= vc):
+            return False
+        if cached["ref_slot"] < 0 or cached["block_number"] < 0:
+            return False
+
+        expected_date = datetime.fromtimestamp(ts, UTC).strftime("%Y-%m-%d")
+        if cached["date_utc"] != expected_date:
+            return False
+
+        for flt_key in (
+            "total_ipfs_value_eth",
+            "total_liability_shares",
+            "total_cumulative_lido_fees_eth",
+        ):
+            fval = cached[flt_key]
+            if isinstance(fval, bool) or not isinstance(fval, (int, float)):
+                return False
+            if not math.isfinite(float(fval)) or float(fval) < 0.0:
+                return False
+    except (ValueError, TypeError, OverflowError):
+        return False
+    return True
 
 
 def _collect_verified_ipfs_history(
@@ -307,8 +638,9 @@ def _collect_verified_ipfs_history(
     head_root: str,
     max_frames: int = DEFAULT_HISTORY_FRAMES,
     cache_path: Path = DEFAULT_IPFS_HISTORY_CACHE_PATH,
+    write_cache: bool = True,
 ) -> list[dict[str, Any]]:
-    """Walk prevTreeCID chain backward, verifying CIDv0 SHA-256 content hashes + 100% of Merkle leaves."""
+    """Walk prevTreeCID chain backward, verifying CID SHA-256 content hashes + 100% of Merkle leaves."""
     cache: dict[str, dict[str, Any]] = {}
     if cache_path.exists():
         try:
@@ -318,7 +650,9 @@ def _collect_verified_ipfs_history(
         except (json.JSONDecodeError, OSError):
             cache = {}
 
-    def _summarize_doc(cid: str, doc: dict[str, Any], leaves: dict[str, dict[str, Any]], root_hex: str) -> dict[str, Any]:
+    def _summarize_doc(
+        cid: str, doc: dict[str, Any], leaves: dict[str, dict[str, Any]], root_hex: str
+    ) -> dict[str, Any]:
         prev_raw = doc.get("prevTreeCID") or ""
         prev_safe = validate_ipfs_cid(prev_raw) if prev_raw else ""
         ts = int(doc.get("timestamp") or 0)
@@ -371,9 +705,8 @@ def _collect_verified_ipfs_history(
         frames.append(summary)
         cur_cid = summary["prev_cid"]
 
-    if cache_dirty:
-        cache_path.parent.mkdir(parents=True, exist_ok=True)
-        cache_path.write_text(json.dumps(cache, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if cache_dirty and write_cache:
+        _atomic_write_text(cache_path, json.dumps(cache, indent=2, ensure_ascii=False) + "\n")
 
     return list(reversed(frames))
 
@@ -384,10 +717,10 @@ def _discover_exact_fluid_swap_cap(
     total_pooled_eth_wei: int,
     active_rpc: str,
 ) -> tuple[int, int | None, str]:
-    """Multi-stage parallel block-pinned search for Fluid DEX's exact single-swap ceiling (<=10 stETH res)."""
+    """Multi-stage parallel block-pinned search for Fluid DEX's exact single-swap ceiling (1 stETH res)."""
     s_fluid_est = _sel("estimateSwapIn(address,bool,uint256,uint256)")
     stage1 = [
-        100, 250, 500, 750, 1000, 1250, 1500, 1750, 2000,
+        1, 10, 50, 100, 250, 500, 750, 1000, 1250, 1500, 1750, 2000,
         2500, 3000, 4000, 5000, 7500, 10000, 12500, 15000, 20000, 25000,
     ]
 
@@ -430,8 +763,11 @@ def _discover_exact_fluid_swap_cap(
     if hi is None:
         return lo, None, rpc_used
 
-    while hi - lo > 10:
-        sub = sorted({round(lo + (hi - lo) * k / 20) for k in range(1, 20)} - {lo, hi})
+    while hi - lo > 1:
+        if hi - lo <= 20:
+            sub = list(range(lo + 1, hi))
+        else:
+            sub = sorted({round(lo + (hi - lo) * k / 20) for k in range(1, 20)} - {lo, hi})
         if not sub:
             break
         sub_ok, sub_fail, rpc_used = _probe_points(sub, rpc_used)
@@ -443,8 +779,189 @@ def _discover_exact_fluid_swap_cap(
     return lo, hi, rpc_used
 
 
-def _double_cache_get_inout_for_ref_slot(rec_w: list[str], target_ref_slot: int) -> tuple[int, int]:
-    """Exact port of DoubleRefSlotCache.sol currentValue() and getValueForRefSlot(_refSlot)."""
+def _encode_get_withdrawal_status(req_ids: list[int]) -> str:
+    return (
+        _sel("getWithdrawalStatus(uint256[])")
+        + _arg_u256(32)
+        + _arg_u256(len(req_ids))
+        + "".join(_arg_u256(r) for r in req_ids)
+    )
+
+
+def _decode_withdrawal_statuses(hex_val: str) -> list[tuple[int, int, int, bool]]:
+    """Decode WithdrawalRequestStatus[] into [(amountOfStETH_wei, amountOfShares_wei, timestamp, isFinalized)]."""
+    w = _words(hex_val)
+    if len(w) < 2:
+        return []
+    count = int(w[1], 16)
+    rows: list[tuple[int, int, int, bool]] = []
+    for k in range(count):
+        off = 2 + k * 6
+        if off + 5 >= len(w):
+            break
+        amt_steth = int(w[off], 16)
+        amt_shares = int(w[off + 1], 16)
+        ts = int(w[off + 3], 16)
+        is_fin = int(w[off + 4], 16) == 1
+        rows.append((amt_steth, amt_shares, ts, is_fin))
+    return rows
+
+
+def _collect_withdrawal_queue_telemetry(
+    wq_addr: str,
+    block_tag: str,
+    block_timestamp: int,
+    last_finalized_id: int,
+    last_request_id: int,
+    unfinalized_steth_wei: int,
+    buffered_eth_wei: int,
+    share_rate: float,
+    active_rpc: str,
+) -> tuple[dict[str, Any], str]:
+    """Derive live head wait age, trailing finalization ETH/day, tail wait, and 7d/14d share-rate APR."""
+    calls: list[dict[str, Any]] = []
+    # Fetch 4 contiguous chunks of 350 finalized requests (~1400 requests) for exact trailing finalization rate
+    chunk_n = 350
+    for b_idx in range(4):
+        hi = last_finalized_id - b_idx * chunk_n
+        lo = max(1, hi - chunk_n + 1)
+        if hi >= lo and hi >= 1:
+            ids = list(range(lo, hi + 1))
+            calls.append(
+                {
+                    "jsonrpc": "2.0",
+                    "id": b_idx,
+                    "method": "eth_call",
+                    "params": [{"to": wq_addr, "data": _encode_get_withdrawal_status(ids)}, block_tag],
+                }
+            )
+
+    # Sample unfinalized requests (including head last_finalized_id + 1 and tail last_request_id) for head wait & 7d APR
+    unfin_sample_ids: list[int] = []
+    if last_request_id > last_finalized_id:
+        span = last_request_id - last_finalized_id
+        step = max(1, span // 24)
+        sample_set = set(range(last_finalized_id + 1, last_request_id + 1, step))
+        sample_set.add(last_finalized_id + 1)
+        sample_set.add(last_request_id)
+        unfin_sample_ids = sorted(sample_set)
+        calls.append(
+            {
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "eth_call",
+                "params": [
+                    {"to": wq_addr, "data": _encode_get_withdrawal_status(unfin_sample_ids)},
+                    block_tag,
+                ],
+            }
+        )
+
+    # Extra older checkpoints in case 1400 finalized requests cover < 14 days
+    older_ids = sorted({max(1, last_finalized_id - d) for d in (2000, 3000, 4500) if last_finalized_id > d})
+    if older_ids:
+        calls.append(
+            {
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "eth_call",
+                "params": [{"to": wq_addr, "data": _encode_get_withdrawal_status(older_ids)}, block_tag],
+            }
+        )
+
+    if not calls:
+        return (
+            {
+                "last_finalized_request_id": last_finalized_id,
+                "last_request_id": last_request_id,
+                "head_unfinalized_wait_days": 0.0,
+                "trailing_finalization_eth_per_day": 20_000.0,
+                "estimated_tail_wait_days": 0.0,
+                "live_7d_staking_apr_pct": 2.8,
+                "live_14d_staking_apr_pct": 2.8,
+            },
+            active_rpc,
+        )
+
+    res_map, rpc_used = _rpc_batch(calls, preferred_rpc=active_rpc)
+    fin_rows: list[tuple[int, int, int, bool]] = []
+    for b_idx in reversed(range(4)):
+        if b_idx in res_map:
+            fin_rows.extend(_decode_withdrawal_statuses(_require_hex(res_map[b_idx], f"WQ.status[{b_idx}]")))
+    unfin_rows = (
+        _decode_withdrawal_statuses(_require_hex(res_map[10], "WQ.unfinalizedStatus"))
+        if 10 in res_map
+        else []
+    )
+    older_rows = (
+        _decode_withdrawal_statuses(_require_hex(res_map[11], "WQ.olderStatus"))
+        if 11 in res_map
+        else []
+    )
+
+    head_wait_days = (
+        max(0.0, (block_timestamp - unfin_rows[0][2]) / 86400.0)
+        if unfin_rows and unfin_rows[0][2] > 0
+        else 0.0
+    )
+
+    # Trailing finalized cohort throughput (ETH/day)
+    trailing_rate_eth_per_day = 20_000.0
+    if len(fin_rows) >= 2:
+        newest_fin_ts = fin_rows[-1][2]
+        oldest_fin_ts = fin_rows[0][2]
+        span_days = (newest_fin_ts - oldest_fin_ts) / 86400.0
+        if span_days >= 0.25:
+            tot_fin_eth = sum(r[0] for r in fin_rows) / 1e18
+            if tot_fin_eth > 0:
+                trailing_rate_eth_per_day = tot_fin_eth / span_days
+
+    unfin_eth = unfinalized_steth_wei / 1e18
+    buf_eth = buffered_eth_wei / 1e18
+    if last_request_id <= last_finalized_id or unfin_eth <= 0.0:
+        tail_wait_days = 0.0
+    elif unfin_eth <= buf_eth:
+        tail_wait_days = head_wait_days
+    else:
+        tail_wait_days = max(head_wait_days, (unfin_eth - buf_eth) / max(1.0, trailing_rate_eth_per_day))
+
+    all_rate_rows = [
+        r for r in (older_rows + fin_rows + unfin_rows) if r[0] > 0 and r[1] > 0 and 0 < r[2] < block_timestamp - 3600
+    ]
+
+    def _estimate_apr(target_days: float) -> float:
+        if not all_rate_rows:
+            return 2.8
+        target_ts = block_timestamp - int(target_days * 86400)
+        best = min(all_rate_rows, key=lambda r: abs(r[2] - target_ts))
+        dt_days = (block_timestamp - best[2]) / 86400.0
+        if dt_days <= 0.05:
+            return 2.8
+        old_rate = best[0] / best[1]
+        if old_rate <= 0:
+            return 2.8
+        apr = ((share_rate / old_rate) - 1.0) * (365.0 / dt_days) * 100.0
+        return round(max(0.0, min(50.0, apr)), 4)
+
+    return (
+        {
+            "last_finalized_request_id": last_finalized_id,
+            "last_request_id": last_request_id,
+            "head_unfinalized_wait_days": round(head_wait_days, 4),
+            "trailing_finalization_eth_per_day": round(trailing_rate_eth_per_day, 2),
+            "estimated_tail_wait_days": round(tail_wait_days, 4),
+            "live_7d_staking_apr_pct": _estimate_apr(7.0),
+            "live_14d_staking_apr_pct": _estimate_apr(14.0),
+        },
+        rpc_used,
+    )
+
+
+def _double_cache_get_inout_for_ref_slot(rec_w: list[str], target_ref_slot: int) -> tuple[int, int, bool]:
+    """Exact port of RefSlotCache.sol currentValue() and getValueForRefSlot(_refSlot).
+
+    Returns (current_in_out_delta, in_out_delta_on_ref_slot, cache_overwritten).
+    """
     val0 = int.from_bytes(bytes.fromhex(rec_w[5]), "big", signed=True)
     on_ref0 = int.from_bytes(bytes.fromhex(rec_w[6]), "big", signed=True)
     slot0 = int(rec_w[7], 16)
@@ -459,47 +976,163 @@ def _double_cache_get_inout_for_ref_slot(rec_w: list[str], target_ref_slot: int)
 
     cur_val = cache[active_idx][0]
     if target_ref_slot > cache[active_idx][2]:
-        ref_val = cache[active_idx][0]
-    elif target_ref_slot > cache[prev_idx][2]:
-        ref_val = cache[active_idx][1]
-    elif target_ref_slot == cache[prev_idx][2]:
-        ref_val = cache[prev_idx][1]
-    else:
-        # Cache overwritten (only possible if >2 frames without report); conservative fallback to cur_val
-        ref_val = cur_val
-    return cur_val, ref_val
+        return cur_val, cache[active_idx][0], False
+    if target_ref_slot > cache[prev_idx][2]:
+        return cur_val, cache[active_idx][1], False
+    if target_ref_slot == cache[prev_idx][2]:
+        return cur_val, cache[prev_idx][1], False
+    # RefSlotCache.sol:152 -> revert InOutDeltaCacheIsOverwritten()
+    return cur_val, cur_val, True
 
 
-def _compute_post_refresh_settleable_fees_wei(
-    is_fresh: bool,
+def _process_lazy_oracle_total_value(
+    reported_tv_wei: int,
+    ref_inout_wei: int,
+    rep_tv_wei: int,
+    rep_inout_wei: int,
+    report_timestamp: int,
+    quar_pending_wei: int,
+    quar_start_ts: int,
+    quarantine_period_sec: int,
+    max_reward_ratio_bp: int,
+) -> tuple[int, bool]:
+    """Exact port of LazyOracle.sol _processTotalValue & _determineQuarantineState (all 3 branches)."""
+    if reported_tv_wei > MAX_SANE_TOTAL_VALUE:
+        return 0, False
+
+    onchain_tv_on_ref_slot = rep_tv_wei + ref_inout_wei - rep_inout_wei
+    if onchain_tv_on_ref_slot < 0:
+        return 0, False
+
+    total_bp = 10_000
+    quarantine_threshold = (onchain_tv_on_ref_slot * (total_bp + max_reward_ratio_bp)) // total_bp
+
+    if quar_pending_wei == 0:
+        # QuarantineState.NO_QUARANTINE
+        if reported_tv_wei <= quarantine_threshold:
+            return reported_tv_wei, True
+        return onchain_tv_on_ref_slot, True
+
+    is_expired = (report_timestamp - quar_start_ts) >= quarantine_period_sec
+    if not is_expired:
+        # QuarantineState.QUARANTINE_ACTIVE
+        if reported_tv_wei <= quarantine_threshold:
+            return reported_tv_wei, True
+        return onchain_tv_on_ref_slot, True
+
+    # QuarantineState.QUARANTINE_EXPIRED
+    quarantine_threshold_with_rewards = quarantine_threshold + (
+        quar_pending_wei * (total_bp + max_reward_ratio_bp)
+    ) // total_bp
+    if reported_tv_wei <= quarantine_threshold_with_rewards:
+        return reported_tv_wei, True
+    return onchain_tv_on_ref_slot + quar_pending_wei, True
+
+
+def _compute_post_refresh_vault_state_wei(
+    *,
+    tv_onchain_wei: int,
+    rep_ts: int,
+    rep_tv_wei: int,
+    rep_inout_wei: int,
     lf: dict[str, Any] | None,
     rec_w: list[str],
     report_ref_slot: int,
-    quar_wei: int,
+    report_timestamp: int,
+    block_timestamp: int,
+    quar_pending_wei: int,
+    quar_start_ts: int,
+    quarantine_period_sec: int,
+    max_reward_ratio_bp: int,
+    max_lido_fee_rate_per_sec: int,
     avail_bal_wei: int,
     conn_rr_bp: int,
+    disconnect_initiated_ts: int,
+    is_pending_disconnect: bool,
+    vault_hub_is_paused: bool,
+    sim_ok: bool,
     total_pooled_eth_wei: int,
     total_shares_wei: int,
     settleable_fees_onchain_wei: int,
     settled_fees_onchain_wei: int,
-) -> tuple[int, int]:
-    """Exact port of VaultHub._applyVaultReport + _settleableLidoFeesValue after updateVaultData."""
-    if is_fresh or lf is None:
-        unsettled = max(0, int(rec_w[13], 16) - settled_fees_onchain_wei)
-        return unsettled, settleable_fees_onchain_wei
+) -> tuple[int, int, int, bool]:
+    """Exact port of LazyOracle._handleSanityChecks + _processTotalValue + VaultHub._applyVaultReport + _settleableLidoFeesValue.
 
-    post_unsettled = max(0, int(lf["ipfs_cumulative_lido_fees_wei"]) - settled_fees_onchain_wei)
-    cur_inout, ref_inout = _double_cache_get_inout_for_ref_slot(rec_w, report_ref_slot)
-    checked_tv = max(0, int(lf["ipfs_total_value_wei"]) - quar_wei)
-    tv_post = max(0, checked_tv + cur_inout - ref_inout)
+    Returns (post_refresh_total_value_wei, post_refresh_unsettled_fees_wei, post_refresh_settleable_fees_wei, sanity_ok).
+    """
+    prev_cum_fees_wei = int(rec_w[13], 16)
+    unsettled_onchain_wei = max(0, prev_cum_fees_wei - settled_fees_onchain_wei)
+    freshness_window_ok = (block_timestamp - report_timestamp) < REPORT_FRESHNESS_DELTA_SEC
 
-    rec_max_liab = int(rec_w[3], 16)
-    rec_liab = int(rec_w[4], 16)
+    # Already applied (or vault not yet in latest LazyOracle tree)
+    if lf is None or report_timestamp <= rep_ts:
+        can_settle_now = freshness_window_ok and (not is_pending_disconnect) and (not vault_hub_is_paused)
+        return (
+            tv_onchain_wei,
+            unsettled_onchain_wei,
+            settleable_fees_onchain_wei if can_settle_now else 0,
+            True,
+        )
+
+    # _handleSanityChecks step 1: DoubleRefSlotCache
+    cur_inout, ref_inout, cache_overwritten = _double_cache_get_inout_for_ref_slot(rec_w, report_ref_slot)
+    if cache_overwritten or vault_hub_is_paused or not sim_ok:
+        return tv_onchain_wei, unsettled_onchain_wei, 0, False
+
+    # _handleSanityChecks step 2: _processTotalValue (3-branch quarantine state machine)
+    reported_tv_wei = int(lf["ipfs_total_value_wei"])
+    checked_tv_wei, tv_ok = _process_lazy_oracle_total_value(
+        reported_tv_wei=reported_tv_wei,
+        ref_inout_wei=ref_inout,
+        rep_tv_wei=rep_tv_wei,
+        rep_inout_wei=rep_inout_wei,
+        report_timestamp=report_timestamp,
+        quar_pending_wei=quar_pending_wei,
+        quar_start_ts=quar_start_ts,
+        quarantine_period_sec=quarantine_period_sec,
+        max_reward_ratio_bp=max_reward_ratio_bp,
+    )
+    if not tv_ok:
+        return tv_onchain_wei, unsettled_onchain_wei, 0, False
+
+    # _handleSanityChecks step 3: dynamic total value underflow
+    tv_post_signed = checked_tv_wei + cur_inout - ref_inout
+    if tv_post_signed < 0:
+        return tv_onchain_wei, unsettled_onchain_wei, 0, False
+
+    # _handleSanityChecks step 4: cumulative Lido fees monotonicity + max fee rate per second
+    rep_cum_fees_wei = int(lf["ipfs_cumulative_lido_fees_wei"])
+    if prev_cum_fees_wei > rep_cum_fees_wei:
+        return tv_onchain_wei, unsettled_onchain_wei, 0, False
+    max_fee_delta = (report_timestamp - rep_ts) * max_lido_fee_rate_per_sec
+    if (rep_cum_fees_wei - prev_cum_fees_wei) > max_fee_delta:
+        return tv_onchain_wei, unsettled_onchain_wei, 0, False
+
+    # _handleSanityChecks step 5: maxLiabilityShares >= liabilityShares
     rep_liab = int(lf["ipfs_liability_shares_wei"])
     rep_max_liab = int(lf["ipfs_max_liability_shares_wei"])
+    if rep_max_liab < rep_liab:
+        return tv_onchain_wei, unsettled_onchain_wei, 0, False
+
+    # VaultHub.applyVaultReport disconnect completion branch (VaultHub.sol:542-555)
+    rec_liab = int(rec_w[4], 16)
+    rep_slashing_reserve = int(lf["ipfs_slashing_reserve_wei"])
+    post_unsettled_wei = max(0, rep_cum_fees_wei - settled_fees_onchain_wei)
+    if (
+        is_pending_disconnect
+        and disconnect_initiated_ts <= report_timestamp
+        and rep_slashing_reserve == 0
+        and rec_liab == 0
+    ):
+        # Vault disconnect completes and deletes vault; Tx #2 settleLidoFees would revert NotConnectedToHub
+        return tv_post_signed, post_unsettled_wei, 0, True
+
+    # VaultHub._applyVaultReport + _settleableLidoFeesValue
+    tv_post = tv_post_signed
+    rec_max_liab = int(rec_w[3], 16)
     max_liab_post = max(rec_liab, rep_liab) if rec_max_liab == rep_max_liab else rec_max_liab
 
-    min_res_post = max(10**18, int(lf["ipfs_slashing_reserve_wei"]))
+    min_res_post = max(10**18, rep_slashing_reserve)
     liab_eth_post = _ceil_div(max_liab_post * total_pooled_eth_wei, total_shares_wei)
     reserve_part = (
         _ceil_div(liab_eth_post * conn_rr_bp, 10_000 - conn_rr_bp)
@@ -512,7 +1145,12 @@ def _compute_post_refresh_settleable_fees_wei(
     liquid_after_redemptions = max(0, min(avail_bal_wei, tv_post) - redemption_eth)
     unlocked_post = max(0, tv_post - locked_post)
     wd_incl_fees_post = min(liquid_after_redemptions, unlocked_post)
-    return post_unsettled, min(wd_incl_fees_post, post_unsettled)
+    settleable_post_wei = min(wd_incl_fees_post, post_unsettled_wei)
+
+    if is_pending_disconnect or not freshness_window_ok:
+        settleable_post_wei = 0
+
+    return tv_post, post_unsettled_wei, settleable_post_wei, True
 
 
 def _require_hex(item: dict[str, Any], label: str) -> str:
@@ -539,7 +1177,7 @@ def _req_addr(item: dict[str, Any], label: str) -> str:
     w = _words(_require_hex(item, label))
     if not w:
         raise RuntimeError(f"Failed to decode address on {label}")
-    return "0x" + w[0][-40:].lower()
+    return to_checksum_address("0x" + w[0][-40:])
 
 
 def _ceil_div(a: int, b: int) -> int:
@@ -568,32 +1206,63 @@ def _decode_latest_report_data(hex_val: str) -> dict[str, Any]:
     }
 
 
+def _build_adaptive_exit_grid(
+    spot_eth_reserves: list[float],
+    fluid_exact_cap_steth: int,
+    fluid_revert_bound_steth: int | None,
+) -> list[int]:
+    """Inject adaptive per-pool ETH depletion knee points into exit_grid without Fluid-zero pollution."""
+    pts: set[int] = {int(x) for x in BASE_EXIT_GRID_STETH}
+    if fluid_exact_cap_steth > 0:
+        pts.add(fluid_exact_cap_steth)
+        if fluid_revert_bound_steth is not None and 1 <= fluid_revert_bound_steth <= 25_000:
+            pts.add(fluid_revert_bound_steth)
+
+    for reserve_eth in spot_eth_reserves:
+        if reserve_eth <= 0.0:
+            continue
+        for mult in (0.5, 0.85, 0.95, 1.0, 1.05):
+            pt = round(reserve_eth * mult)
+            if 1 <= pt <= 25_000:
+                pts.add(pt)
+
+    return sorted(pts)
+
+
 def collect_live_snapshot(
     save_path: Path | None = DEFAULT_SNAPSHOT_PATH,
     history_frames: int = DEFAULT_HISTORY_FRAMES,
 ) -> dict[str, Any]:
-    """Collect a block-pinned, zero-mock Ethereum Mainnet + 14-day CIDv0-verified IPFS Merkle snapshot."""
+    """Collect a block-pinned, zero-mock Ethereum Mainnet + 14-day CID-verified IPFS Merkle snapshot."""
     now_iso = datetime.now(UTC).isoformat()
 
-    loc = ADDRESSES["LIDO_LOCATOR"]
-    dg_addr = ADDRESSES["DUAL_GOVERNANCE"]
-    p0_calls = [
-        {"jsonrpc": "2.0", "id": 0, "method": "eth_getBlockByNumber", "params": ["latest", False]},
-        {"jsonrpc": "2.0", "id": 1, "method": "eth_call", "params": [{"to": loc, "data": _sel("vaultHub()")}, "latest"]},
-        {"jsonrpc": "2.0", "id": 2, "method": "eth_call", "params": [{"to": loc, "data": _sel("operatorGrid()")}, "latest"]},
-        {"jsonrpc": "2.0", "id": 3, "method": "eth_call", "params": [{"to": loc, "data": _sel("lazyOracle()")}, "latest"]},
-        {"jsonrpc": "2.0", "id": 4, "method": "eth_call", "params": [{"to": loc, "data": _sel("withdrawalQueue()")}, "latest"]},
-        {"jsonrpc": "2.0", "id": 5, "method": "eth_call", "params": [{"to": dg_addr, "data": _sel("getVetoSignallingEscrow()")}, "latest"]},
-        {"jsonrpc": "2.0", "id": 6, "method": "eth_call", "params": [{"to": dg_addr, "data": _sel("getConfigProvider()")}, "latest"]},
-    ]
-    r0, active_rpc = _rpc_batch(p0_calls)
-    block_obj = r0[0].get("result")
+    # Step 0a: Pin latest block header FIRST so every subsequent call (incl. LidoLocator & DG) reads one block
+    r_blk, active_rpc = _rpc_batch(
+        [{"jsonrpc": "2.0", "id": 0, "method": "eth_getBlockByNumber", "params": ["latest", False]}]
+    )
+    block_obj = r_blk[0].get("result")
     if not isinstance(block_obj, dict) or not block_obj.get("number"):
-        raise RuntimeError(f"Failed to retrieve latest block object: {r0[0]}")
+        raise RuntimeError(f"Failed to retrieve latest block object: {r_blk[0]}")
 
     block_tag: str = block_obj["number"]
     block_number = int(block_tag, 16)
     block_timestamp = int(block_obj.get("timestamp", "0x0"), 16)
+    base_fee_wei = int(block_obj.get("baseFeePerGas", "0x0"), 16)
+    base_fee_gwei = round(base_fee_wei / 1e9, 4)
+
+    # Step 0b: Resolve LidoLocator & DualGovernance contracts strictly at block_tag
+    loc = to_checksum_address(ADDRESSES["LIDO_LOCATOR"])
+    dg_addr = to_checksum_address(ADDRESSES["DUAL_GOVERNANCE"])
+    p0_calls = [
+        {"jsonrpc": "2.0", "id": 1, "method": "eth_call", "params": [{"to": loc, "data": _sel("vaultHub()")}, block_tag]},
+        {"jsonrpc": "2.0", "id": 2, "method": "eth_call", "params": [{"to": loc, "data": _sel("operatorGrid()")}, block_tag]},
+        {"jsonrpc": "2.0", "id": 3, "method": "eth_call", "params": [{"to": loc, "data": _sel("lazyOracle()")}, block_tag]},
+        {"jsonrpc": "2.0", "id": 4, "method": "eth_call", "params": [{"to": loc, "data": _sel("withdrawalQueue()")}, block_tag]},
+        {"jsonrpc": "2.0", "id": 5, "method": "eth_call", "params": [{"to": dg_addr, "data": _sel("getVetoSignallingEscrow()")}, block_tag]},
+        {"jsonrpc": "2.0", "id": 6, "method": "eth_call", "params": [{"to": dg_addr, "data": _sel("getConfigProvider()")}, block_tag]},
+        {"jsonrpc": "2.0", "id": 7, "method": "eth_call", "params": [{"to": dg_addr, "data": _sel("getRageQuitEscrow()")}, block_tag]},
+    ]
+    r0, active_rpc = _rpc_batch(p0_calls, preferred_rpc=active_rpc)
 
     vault_hub_addr = _req_addr(r0[1], "LidoLocator.vaultHub")
     operator_grid_addr = _req_addr(r0[2], "LidoLocator.operatorGrid")
@@ -601,6 +1270,7 @@ def collect_live_snapshot(
     wq_addr = _req_addr(r0[4], "LidoLocator.withdrawalQueue")
     veto_escrow_addr = _req_addr(r0[5], "DualGovernance.getVetoSignallingEscrow")
     dg_cfg_addr = _req_addr(r0[6], "DualGovernance.getConfigProvider")
+    dg_ragequit_escrow_addr = _req_addr(r0[7], "DualGovernance.getRageQuitEscrow")
 
     p1_calls = [
         {"jsonrpc": "2.0", "id": 2, "method": "eth_call", "params": [{"to": ADDRESSES["CHAINLINK_ETH_USD"], "data": _sel("latestRoundData()")}, block_tag]},
@@ -628,6 +1298,13 @@ def collect_live_snapshot(
         {"jsonrpc": "2.0", "id": 24, "method": "eth_call", "params": [{"to": ADDRESSES["WETH"], "data": _sel("balanceOf(address)") + _arg_addr(ADDRESSES["UNIV3_WSTETH_WETH_1BP"])}, block_tag]},
         {"jsonrpc": "2.0", "id": 25, "method": "eth_call", "params": [{"to": ADDRESSES["WSTETH"], "data": _sel("balanceOf(address)") + _arg_addr(ADDRESSES["UNIV3_WSTETH_WETH_1BP"])}, block_tag]},
         {"jsonrpc": "2.0", "id": 26, "method": "eth_call", "params": [{"to": ADDRESSES["WETH"], "data": _sel("balanceOf(address)") + _arg_addr(ADDRESSES["UNIV3_WSTETH_WETH_5BP"])}, block_tag]},
+        {"jsonrpc": "2.0", "id": 27, "method": "eth_call", "params": [{"to": ADDRESSES["WSTETH"], "data": _sel("balanceOf(address)") + _arg_addr(ADDRESSES["UNIV3_WSTETH_WETH_5BP"])}, block_tag]},
+        {"jsonrpc": "2.0", "id": 28, "method": "eth_call", "params": [{"to": lazy_oracle_addr, "data": _sel("maxRewardRatioBP()")}, block_tag]},
+        {"jsonrpc": "2.0", "id": 29, "method": "eth_call", "params": [{"to": lazy_oracle_addr, "data": _sel("maxLidoFeeRatePerSecond()")}, block_tag]},
+        {"jsonrpc": "2.0", "id": 30, "method": "eth_call", "params": [{"to": vault_hub_addr, "data": _sel("isPaused()")}, block_tag]},
+        {"jsonrpc": "2.0", "id": 31, "method": "eth_call", "params": [{"to": dg_addr, "data": _sel("getPersistedState()")}, block_tag]},
+        {"jsonrpc": "2.0", "id": 32, "method": "eth_call", "params": [{"to": wq_addr, "data": _sel("getLastFinalizedRequestId()")}, block_tag]},
+        {"jsonrpc": "2.0", "id": 33, "method": "eth_call", "params": [{"to": wq_addr, "data": _sel("getLastRequestId()")}, block_tag]},
     ]
     r1, active_rpc = _rpc_batch(p1_calls, preferred_rpc=active_rpc)
 
@@ -651,21 +1328,50 @@ def collect_live_snapshot(
     wq_unfinalized_requests = _req_u256(r1[7], "WQ.unfinalizedRequestNumber")
     wq_locked_eth_wei = _req_u256(r1[8], "WQ.getLockedEtherAmount")
     wq_is_paused = _req_u256(r1[9], "WQ.isPaused") == 1
+    wq_last_finalized_id = _req_u256(r1[32], "WQ.getLastFinalizedRequestId")
+    wq_last_request_id = _req_u256(r1[33], "WQ.getLastRequestId")
 
     vaults_count = _req_u256(r1[10], "VaultHub.vaultsCount")
-    bad_debt_wei = _req_u256(r1[11], "VaultHub.badDebtToInternalize")
+    bad_debt_shares_wei = _req_u256(r1[11], "VaultHub.badDebtToInternalize")
+    bad_debt_eth_wei = _ceil_div(bad_debt_shares_wei * total_pooled_eth_wei, total_shares_wei)
+    vault_hub_is_paused = _req_u256(r1[30], "VaultHub.isPaused") == 1
     no_count = _req_u256(r1[12], "OperatorGrid.nodeOperatorCount")
     tiers_count = _req_u256(r1[13], "OperatorGrid.tiersCount")
 
     lazy_header = _decode_latest_report_data(_require_hex(r1[14], "LazyOracle.latestReportData"))
     quarantine_period_sec = _req_u256(r1[15], "LazyOracle.quarantinePeriod")
+    max_reward_ratio_bp = _req_u256(r1[28], "LazyOracle.maxRewardRatioBP")
+    max_lido_fee_rate_per_sec = _req_u256(r1[29], "LazyOracle.maxLidoFeeRatePerSecond")
+    report_freshness_window_ok = (block_timestamp - lazy_header["timestamp"]) < REPORT_FRESHNESS_DELTA_SEC
 
     dg_state_code = _req_u256(r1[16], "DualGovernance.getEffectiveState")
+    dg_persisted_state_code = _req_u256(r1[31], "DualGovernance.getPersistedState")
     dg_ragequit_support_d16 = _req_u256(r1[17], "Escrow.getRageQuitSupport")
     escrow_w = _words(_require_hex(r1[18], "Escrow.getSignallingEscrowDetails"))
     dg_cfg_w = _words(_require_hex(r1[19], "DGConfig.getDualGovernanceConfig"))
     if len(escrow_w) < 4 or len(dg_cfg_w) < 2:
         raise RuntimeError("Malformed DualGovernance escrow or config response")
+
+    curve_legacy_eth = _req_u256(r1[20], "CurveLegacy.balances(0)") / 1e18
+    curve_legacy_steth = _req_u256(r1[21], "CurveLegacy.balances(1)") / 1e18
+    curve_ng_eth = _req_u256(r1[22], "CurveNG.balances(0)") / 1e18
+    curve_ng_steth = _req_u256(r1[23], "CurveNG.balances(1)") / 1e18
+    univ3_1bp_weth = _req_u256(r1[24], "UniV3_1bp.WETH") / 1e18
+    univ3_1bp_wsteth = _req_u256(r1[25], "UniV3_1bp.wstETH") / 1e18
+    univ3_5bp_weth = _req_u256(r1[26], "UniV3_5bp.WETH") / 1e18
+    univ3_5bp_wsteth = _req_u256(r1[27], "UniV3_5bp.wstETH") / 1e18
+
+    wq_telemetry, active_rpc = _collect_withdrawal_queue_telemetry(
+        wq_addr=wq_addr,
+        block_tag=block_tag,
+        block_timestamp=block_timestamp,
+        last_finalized_id=wq_last_finalized_id,
+        last_request_id=wq_last_request_id,
+        unfinalized_steth_wei=wq_unfinalized_steth_wei,
+        buffered_eth_wei=buffered_eth_wei,
+        share_rate=share_rate,
+        active_rpc=active_rpc,
+    )
 
     ipfs_tree_data, ipfs_gateway = _fetch_ipfs_tree_doc(
         lazy_header["report_cid"], expected_root=lazy_header["tree_root"]
@@ -677,17 +1383,18 @@ def collect_live_snapshot(
         ipfs_leaves,
         verified_head_root,
         max_frames=max(1, history_frames),
+        write_cache=(save_path is not None),
     )
 
     fluid_exact_cap_steth, fluid_revert_bound_steth, active_rpc = _discover_exact_fluid_swap_cap(
         block_tag, total_shares_wei, total_pooled_eth_wei, active_rpc
     )
-    extra_pts: set[int] = set()
-    if fluid_exact_cap_steth > 0:
-        extra_pts.add(fluid_exact_cap_steth)
-    if fluid_revert_bound_steth is not None and fluid_revert_bound_steth <= 25_000:
-        extra_pts.add(fluid_revert_bound_steth)
-    exit_grid = sorted({int(x) for x in BASE_EXIT_GRID_STETH} | extra_pts)
+    fluid_cap_exceeds_probe_ceiling = fluid_revert_bound_steth is None
+    exit_grid = _build_adaptive_exit_grid(
+        spot_eth_reserves=[curve_legacy_eth, curve_ng_eth, univ3_1bp_weth, univ3_5bp_weth],
+        fluid_exact_cap_steth=fluid_exact_cap_steth,
+        fluid_revert_bound_steth=fluid_revert_bound_steth,
+    )
 
     idx_calls = [
         {
@@ -721,13 +1428,17 @@ def collect_live_snapshot(
     s_oblig = _sel("obligations(address)")
     s_tier = _sel("vaultTierInfo(address)")
     s_jail = _sel("isVaultInJail(address)")
+    s_eff_limit = _sel("effectiveShareLimit(address)")
     s_quar = _sel("quarantineValue(address)")
+    s_vquar = _sel("vaultQuarantine(address)")
     s_paused = _sel("beaconChainDepositsPaused()")
     s_avail = _sel("availableBalance()")
     s_staged = _sel("stagedBalance()")
+    s_node_op = _sel("nodeOperator()")
 
-    stride = 21
+    stride = 24
     for i, v in enumerate(onchain_vaults):
+        v_lower = v.lower()
         base = i * stride
         arg = _arg_addr(v)
         p3_calls.extend(
@@ -750,6 +1461,9 @@ def collect_live_snapshot(
                 {"jsonrpc": "2.0", "id": base + 16, "method": "eth_call", "params": [{"to": v, "data": s_paused}, block_tag]},
                 {"jsonrpc": "2.0", "id": base + 17, "method": "eth_call", "params": [{"to": v, "data": s_avail}, block_tag]},
                 {"jsonrpc": "2.0", "id": base + 18, "method": "eth_call", "params": [{"to": v, "data": s_staged}, block_tag]},
+                {"jsonrpc": "2.0", "id": base + 20, "method": "eth_call", "params": [{"to": lazy_oracle_addr, "data": s_vquar + arg}, block_tag]},
+                {"jsonrpc": "2.0", "id": base + 21, "method": "eth_call", "params": [{"to": v, "data": s_node_op}, block_tag]},
+                {"jsonrpc": "2.0", "id": base + 22, "method": "eth_call", "params": [{"to": operator_grid_addr, "data": s_eff_limit + arg}, block_tag]},
             ]
         )
         settle_sim_cd = encode_settle_lido_fees_calldata(v)
@@ -762,8 +1476,8 @@ def collect_live_snapshot(
                 "params": [{"to": vault_hub_addr, "data": settle_sim_cd}, block_tag],
             }
         )
-        if v in ipfs_leaves:
-            lf = ipfs_leaves[v]
+        if v_lower in ipfs_leaves:
+            lf = ipfs_leaves[v_lower]
             sim_cd = encode_update_vault_data_calldata(
                 lf["checksum_address"],
                 lf["ipfs_total_value_wei"],
@@ -787,8 +1501,10 @@ def collect_live_snapshot(
     s_fluid_est = _sel("estimateSwapIn(address,bool,uint256,uint256)")
     s_uni_quote = _sel("quoteExactInputSingle((address,address,uint256,uint24,uint160))")
 
+    # Dynamic offset strictly above max per-vault batch ID (prevents collision at >= 477 vaults)
+    qbase_offset = len(onchain_vaults) * stride + 1_000
     for j, steth_amt in enumerate(exit_grid):
-        qbase = 10_000 + j * 5
+        qbase = qbase_offset + j * 5
         steth_wei = steth_amt * 10**18
         wsteth_wei = (steth_wei * total_shares_wei) // total_pooled_eth_wei
         curve_data = s_curve_dy + _arg_i128(1) + _arg_i128(0) + _arg_u256(steth_wei)
@@ -835,12 +1551,20 @@ def collect_live_snapshot(
 
     vault_records: list[dict[str, Any]] = []
     for i, v in enumerate(onchain_vaults):
+        v_lower = v.lower()
         base = i * stride
         conn_w = _words(_require_hex(r3[base + 0], f"vaultConnection({v})"))
         rec_w = _words(_require_hex(r3[base + 1], f"vaultRecord({v})"))
         tier_w = _words(_require_hex(r3[base + 11], f"vaultTierInfo({v})"))
         oblig_w = _words(_require_hex(r3[base + 15], f"obligations({v})"))
-        if len(conn_w) < 10 or len(rec_w) < 15 or len(tier_w) < 8 or len(oblig_w) < 2:
+        vquar_w = _words(_require_hex(r3[base + 20], f"vaultQuarantine({v})"))
+        if (
+            len(conn_w) < 10
+            or len(rec_w) < 15
+            or len(tier_w) < 8
+            or len(oblig_w) < 2
+            or len(vquar_w) < 5
+        ):
             raise RuntimeError(f"Malformed struct tuple decoded for vault {v}")
 
         tv_wei = _req_u256(r3[base + 2], f"totalValue({v})")
@@ -858,6 +1582,17 @@ def collect_live_snapshot(
         deposits_paused = _req_u256(r3[base + 16], f"beaconChainDepositsPaused({v})") == 1
         avail_bal_wei = _req_u256(r3[base + 17], f"availableBalance({v})")
         staged_bal_wei = _req_u256(r3[base + 18], f"stagedBalance({v})")
+        node_operator_addr = _req_addr(r3[base + 21], f"StakingVault.nodeOperator({v})")
+        eff_share_limit_wei = _req_u256(r3[base + 22], f"OperatorGrid.effectiveShareLimit({v})")
+        eff_share_limit_steth_wei = _ceil_div(eff_share_limit_wei * total_pooled_eth_wei, total_shares_wei)
+
+        quar_struct_active = int(vquar_w[0], 16) == 1
+        quar_pending_wei = int(vquar_w[1], 16)
+        quar_start_ts = int(vquar_w[2], 16)
+        quar_end_ts = int(vquar_w[3], 16)
+        quar_has_entry = quar_struct_active and quar_pending_wei > 0
+        quar_is_expired = quar_has_entry and ((lazy_header["timestamp"] - quar_start_ts) >= quarantine_period_sec)
+        quar_is_active_unexpired = quar_has_entry and not quar_is_expired
 
         health_unrecoverable = health_shortfall_sh == UINT256_MAX
         oblig_unrecoverable = oblig_shortfall_wei == UINT256_MAX
@@ -875,53 +1610,104 @@ def collect_live_snapshot(
         oblig_shares_unrec = oblig_shares_raw == UINT256_MAX
         oblig_fees_wei = int(oblig_w[1], 16)
 
-        lf = ipfs_leaves.get(v)
+        lf = ipfs_leaves.get(v_lower)
         sim_item = r3.get(base + 14) or {}
         sim_ok = ("result" in sim_item) and ("error" not in sim_item)
         settle_sim_item = r3.get(base + 19) or {}
         settle_sim_ok = ("result" in settle_sim_item) and ("error" not in settle_sim_item)
 
+        owner_addr = to_checksum_address("0x" + conn_w[0][-40:])
+        og_tier_operator_addr = to_checksum_address("0x" + tier_w[0][-40:])
         conn_share_limit = round(int(conn_w[1], 16) / 1e18, 4)
+        disconnect_initiated_ts = int(conn_w[3], 16)
+        is_pending_disconnect = 0 < disconnect_initiated_ts < UINT48_MAX
         conn_rr_bp = int(conn_w[4], 16)
         conn_frt_bp = int(conn_w[5], 16)
+        conn_infra_fee_bp = int(conn_w[6], 16)
+        conn_liquidity_fee_bp = int(conn_w[7], 16)
+        conn_reservation_fee_bp = int(conn_w[8], 16)
         pause_intent = int(conn_w[9], 16) == 1
 
-        post_refresh_unsettled_wei, post_refresh_settleable_wei = _compute_post_refresh_settleable_fees_wei(
-            is_fresh=is_fresh,
+        og_tier_share_limit = round(int(tier_w[2], 16) / 1e18, 4)
+        og_tier_rr_bp = int(tier_w[3], 16)
+        og_tier_frt_bp = int(tier_w[4], 16)
+        tier_infra_fee_bp = int(tier_w[5], 16)
+        tier_liquidity_fee_bp = int(tier_w[6], 16)
+        tier_reservation_fee_bp = int(tier_w[7], 16)
+
+        tier_ratios_synced = (conn_rr_bp == og_tier_rr_bp) and (conn_frt_bp == og_tier_frt_bp)
+        tier_fees_synced = (
+            conn_infra_fee_bp == tier_infra_fee_bp
+            and conn_liquidity_fee_bp == tier_liquidity_fee_bp
+            and conn_reservation_fee_bp == tier_reservation_fee_bp
+        )
+        tier_parameters_synced = tier_ratios_synced and tier_fees_synced
+
+        (
+            post_refresh_tv_wei,
+            post_refresh_unsettled_wei,
+            post_refresh_settleable_wei,
+            _sanity_ok,
+        ) = _compute_post_refresh_vault_state_wei(
+            tv_onchain_wei=tv_wei,
+            rep_ts=rep_ts,
+            rep_tv_wei=rep_tv_wei,
+            rep_inout_wei=rep_inout_wei,
             lf=lf,
             rec_w=rec_w,
             report_ref_slot=lazy_header["ref_slot"],
-            quar_wei=quar_wei,
+            report_timestamp=lazy_header["timestamp"],
+            block_timestamp=block_timestamp,
+            quar_pending_wei=quar_pending_wei if quar_struct_active else 0,
+            quar_start_ts=quar_start_ts,
+            quarantine_period_sec=quarantine_period_sec,
+            max_reward_ratio_bp=max_reward_ratio_bp,
+            max_lido_fee_rate_per_sec=max_lido_fee_rate_per_sec,
             avail_bal_wei=avail_bal_wei,
             conn_rr_bp=conn_rr_bp,
+            disconnect_initiated_ts=disconnect_initiated_ts,
+            is_pending_disconnect=is_pending_disconnect,
+            vault_hub_is_paused=vault_hub_is_paused,
+            sim_ok=sim_ok,
             total_pooled_eth_wei=total_pooled_eth_wei,
             total_shares_wei=total_shares_wei,
             settleable_fees_onchain_wei=settleable_fees_wei,
             settled_fees_onchain_wei=settled_fees_onchain_wei,
         )
 
-        og_tier_share_limit = round(int(tier_w[2], 16) / 1e18, 4)
-        og_tier_rr_bp = int(tier_w[3], 16)
-        og_tier_frt_bp = int(tier_w[4], 16)
+        oracle_lag_seconds = max(0, lazy_header["timestamp"] - rep_ts) if rep_ts else 0
+        report_age_seconds = max(0, block_timestamp - rep_ts) if rep_ts else 0
 
         vault_records.append(
             {
                 "vault": lf["checksum_address"] if lf else v,
-                "owner": "0x" + conn_w[0][-40:],
-                "node_operator": "0x" + tier_w[0][-40:],
+                "owner": owner_addr,
+                "node_operator": node_operator_addr,
+                "operator_grid_tier_operator": og_tier_operator_addr,
                 "tier_id": int(tier_w[1], 16),
                 "share_limit_shares": conn_share_limit,
+                "effective_share_limit_wei": str(eff_share_limit_wei),
+                "effective_share_limit_shares": round(eff_share_limit_wei / 1e18, 4),
+                "effective_share_limit_steth": round(eff_share_limit_steth_wei / 1e18, 4),
                 "reserve_ratio_bp": conn_rr_bp,
                 "forced_rebalance_threshold_bp": conn_frt_bp,
                 "operator_grid_tier_share_limit_shares": og_tier_share_limit,
                 "operator_grid_tier_reserve_ratio_bp": og_tier_rr_bp,
                 "operator_grid_tier_forced_rebalance_bp": og_tier_frt_bp,
-                "tier_parameters_synced": (
-                    conn_rr_bp == og_tier_rr_bp and conn_frt_bp == og_tier_frt_bp
-                ),
-                "infra_fee_bp": int(conn_w[6], 16),
-                "liquidity_fee_bp": int(conn_w[7], 16),
-                "reservation_fee_bp": int(conn_w[8], 16),
+                "conn_infra_fee_bp": conn_infra_fee_bp,
+                "tier_infra_fee_bp": tier_infra_fee_bp,
+                "conn_liquidity_fee_bp": conn_liquidity_fee_bp,
+                "tier_liquidity_fee_bp": tier_liquidity_fee_bp,
+                "conn_reservation_fee_bp": conn_reservation_fee_bp,
+                "tier_reservation_fee_bp": tier_reservation_fee_bp,
+                "infra_fee_bp": conn_infra_fee_bp,
+                "liquidity_fee_bp": conn_liquidity_fee_bp,
+                "reservation_fee_bp": conn_reservation_fee_bp,
+                "tier_ratios_synced": tier_ratios_synced,
+                "tier_fees_synced": tier_fees_synced,
+                "tier_parameters_synced": tier_parameters_synced,
+                "disconnect_initiated_ts": disconnect_initiated_ts,
+                "is_pending_disconnect": is_pending_disconnect,
                 "owner_deposit_pause_intent": pause_intent,
                 "beacon_chain_deposits_paused": deposits_paused,
                 "available_balance_eth": round(avail_bal_wei / 1e18, 6),
@@ -930,18 +1716,31 @@ def collect_live_snapshot(
                 "redemption_shares": round(redemption_sh_wei / 1e18, 6),
                 "onchain_total_value_eth": round(tv_wei / 1e18, 6),
                 "onchain_total_value_wei": str(tv_wei),
+                "post_refresh_total_value_wei": str(post_refresh_tv_wei),
+                "post_refresh_total_value_eth": round(post_refresh_tv_wei / 1e18, 6),
                 "liability_shares": round(liab_sh_wei / 1e18, 6),
                 "liability_shares_wei": str(liab_sh_wei),
                 "liability_steth": round(liab_steth_wei / 1e18, 6),
                 "locked_eth": round(locked_wei / 1e18, 6),
                 "withdrawable_eth": round(wd_wei / 1e18, 6),
                 "quarantine_eth": round(quar_wei / 1e18, 6),
+                "quarantine_is_active_unexpired": quar_is_active_unexpired,
+                "quarantine_pending_eth": round(quar_pending_wei / 1e18, 6) if quar_is_active_unexpired else 0.0,
+                "quarantine_expired_pending_release_eth": (
+                    round(quar_pending_wei / 1e18, 6) if quar_is_expired else 0.0
+                ),
+                "quarantine_start_timestamp": quar_start_ts,
+                "quarantine_end_timestamp": quar_end_ts,
                 "onchain_cumulative_lido_fees_eth": round(cum_fees_onchain_wei / 1e18, 6),
                 "onchain_settled_lido_fees_eth": round(settled_fees_onchain_wei / 1e18, 6),
                 "onchain_unsettled_lido_fees_eth": round(unsettled_fees_onchain_wei / 1e18, 6),
+                "unsettled_lido_fees_wei": str(unsettled_fees_onchain_wei),
                 "settleable_lido_fees_eth": round(settleable_fees_wei / 1e18, 6),
                 "settle_lido_fees_direct_eth_call_ok": settle_sim_ok,
+                "update_vault_data_sim_ok": sim_ok,
+                "post_refresh_unsettled_lido_fees_wei": str(post_refresh_unsettled_wei),
                 "post_refresh_unsettled_lido_fees_eth": round(post_refresh_unsettled_wei / 1e18, 6),
+                "post_refresh_settleable_lido_fees_wei": str(post_refresh_settleable_wei),
                 "post_refresh_settleable_lido_fees_eth": round(post_refresh_settleable_wei / 1e18, 6),
                 "obligations_shares_to_burn": None if oblig_shares_unrec else round(oblig_shares_raw / 1e18, 6),
                 "obligations_fees_to_settle_eth": round(oblig_fees_wei / 1e18, 6),
@@ -955,7 +1754,9 @@ def collect_live_snapshot(
                 "onchain_report_timestamp": rep_ts,
                 "onchain_report_total_value_eth": round(rep_tv_wei / 1e18, 6),
                 "onchain_report_inout_delta_eth": round(rep_inout_wei / 1e18, 6),
-                "staleness_seconds": max(0, lazy_header["timestamp"] - rep_ts) if rep_ts else 0,
+                "oracle_lag_seconds": oracle_lag_seconds,
+                "report_age_seconds": report_age_seconds,
+                "staleness_seconds": report_age_seconds,
                 "ipfs_leaf": {
                     "in_latest_tree": lf is not None,
                     "merkle_verified": bool(lf and lf["merkle_verified"]),
@@ -989,7 +1790,7 @@ def collect_live_snapshot(
         ("univ3_wsteth_weth_5bp", ADDRESSES["UNIV3_WSTETH_WETH_5BP"]),
     ]
     for j, steth_amt in enumerate(exit_grid):
-        qbase = 10_000 + j * 5
+        qbase = qbase_offset + j * 5
         wsteth_in = round(steth_amt / share_rate, 6)
         venues_out: dict[str, dict[str, Any]] = {}
         for k_idx, (v_name, v_addr) in enumerate(venue_keys):
@@ -1048,7 +1849,7 @@ def collect_live_snapshot(
     prev_cid = validate_ipfs_cid(prev_cid_raw) if prev_cid_raw else ""
 
     snapshot: dict[str, Any] = {
-        "schema_version": "0.2.0",
+        "schema_version": "0.3.0",
         "collected_at_utc": now_iso,
         "chain_id": 1,
         "rpc_endpoint": active_rpc,
@@ -1056,6 +1857,7 @@ def collect_live_snapshot(
         "block_number": block_number,
         "block_tag": block_tag,
         "block_timestamp": block_timestamp,
+        "base_fee_gwei": base_fee_gwei,
         "eth_usd_chainlink": round(eth_usd, 2),
         "eth_usd_updated_at": eth_usd_updated_at,
         "core_steth": {
@@ -1070,32 +1872,46 @@ def collect_live_snapshot(
             "unfinalized_steth": round(wq_unfinalized_steth_wei / 1e18, 4),
             "unfinalized_requests": wq_unfinalized_requests,
             "claimable_locked_eth": round(wq_locked_eth_wei / 1e18, 4),
+            **wq_telemetry,
         },
         "stvaults_global": {
             "lido_locator": loc,
             "vault_hub": vault_hub_addr,
+            "vault_hub_is_paused": vault_hub_is_paused,
             "operator_grid": operator_grid_addr,
             "lazy_oracle": lazy_oracle_addr,
             "vaults_count": vaults_count,
-            "bad_debt_to_internalize_eth": round(bad_debt_wei / 1e18, 6),
+            "bad_debt_to_internalize_shares_wei": str(bad_debt_shares_wei),
+            "bad_debt_to_internalize_shares": round(bad_debt_shares_wei / 1e18, 6),
+            "bad_debt_to_internalize_eth": round(bad_debt_eth_wei / 1e18, 6),
             "operator_grid_operators": no_count,
             "operator_grid_tiers": tiers_count,
             "lazy_oracle_report_timestamp": lazy_header["timestamp"],
+            "latest_report_timestamp": lazy_header["timestamp"],
+            "report_freshness_window_ok": report_freshness_window_ok,
             "lazy_oracle_ref_slot": lazy_header["ref_slot"],
             "lazy_oracle_tree_root": lazy_header["tree_root"],
             "lazy_oracle_report_cid": lazy_header["report_cid"],
             "lazy_oracle_prev_cid": prev_cid,
             "lazy_oracle_quarantine_period_hours": round(quarantine_period_sec / 3600.0, 2),
+            "lazy_oracle_max_reward_ratio_bp": max_reward_ratio_bp,
+            "lazy_oracle_max_lido_fee_rate_per_second_wei": str(max_lido_fee_rate_per_sec),
             "merkle_leaves_verified": len(ipfs_leaves),
             "verified_history_frames": len(ipfs_history),
         },
         "dual_governance": {
             "contract": dg_addr,
             "veto_signaling_escrow": veto_escrow_addr,
+            "rage_quit_escrow": dg_ragequit_escrow_addr,
             "config_provider": dg_cfg_addr,
             "effective_state_code": dg_state_code,
             "effective_state": dg_state_names.get(dg_state_code, f"Unknown({dg_state_code})"),
-            "ragequit_support_pct": round(dg_ragequit_support_d16 / 1e16, 10),
+            "persisted_state_code": dg_persisted_state_code,
+            "persisted_state": dg_state_names.get(
+                dg_persisted_state_code, f"Unknown({dg_persisted_state_code})"
+            ),
+            "ragequit_support_d16": str(dg_ragequit_support_d16),
+            "ragequit_support_pct": dg_ragequit_support_d16 / 1e16,
             "first_seal_threshold_pct": round(int(dg_cfg_w[0], 16) / 1e16, 4),
             "second_seal_threshold_pct": round(int(dg_cfg_w[1], 16) / 1e16, 4),
             "locked_steth_shares": round(locked_steth_shares_wei / 1e18, 6),
@@ -1105,14 +1921,16 @@ def collect_live_snapshot(
             "locked_steth_equivalent": round(total_locked_equiv_wei / 1e18, 6),
         },
         "dex_spot_reserves": {
-            "curve_legacy_eth": round(_req_u256(r1[20], "CurveLegacy.balances(0)") / 1e18, 4),
-            "curve_legacy_steth": round(_req_u256(r1[21], "CurveLegacy.balances(1)") / 1e18, 4),
-            "curve_ng_eth": round(_req_u256(r1[22], "CurveNG.balances(0)") / 1e18, 4),
-            "curve_ng_steth": round(_req_u256(r1[23], "CurveNG.balances(1)") / 1e18, 4),
-            "univ3_1bp_weth": round(_req_u256(r1[24], "UniV3_1bp.WETH") / 1e18, 4),
-            "univ3_1bp_wsteth": round(_req_u256(r1[25], "UniV3_1bp.wstETH") / 1e18, 4),
-            "univ3_5bp_weth": round(_req_u256(r1[26], "UniV3_5bp.WETH") / 1e18, 4),
+            "curve_legacy_eth": round(curve_legacy_eth, 4),
+            "curve_legacy_steth": round(curve_legacy_steth, 4),
+            "curve_ng_eth": round(curve_ng_eth, 4),
+            "curve_ng_steth": round(curve_ng_steth, 4),
+            "univ3_1bp_weth": round(univ3_1bp_weth, 4),
+            "univ3_1bp_wsteth": round(univ3_1bp_wsteth, 4),
+            "univ3_5bp_weth": round(univ3_5bp_weth, 4),
+            "univ3_5bp_wsteth": round(univ3_5bp_wsteth, 4),
             "fluid_exact_max_single_swap_steth": fluid_exact_cap_steth,
+            "fluid_cap_exceeds_probe_ceiling": fluid_cap_exceeds_probe_ceiling,
         },
         "dex_quote_grid": dex_quotes,
         "ipfs_history": ipfs_history,
@@ -1120,12 +1938,17 @@ def collect_live_snapshot(
     }
 
     if save_path is not None:
-        save_path.parent.mkdir(parents=True, exist_ok=True)
-        save_path.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        _atomic_write_text(save_path, json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n")
     return snapshot
 
 
 def load_snapshot(path: Path = DEFAULT_SNAPSHOT_PATH) -> dict[str, Any]:
     if not path.exists():
         return collect_live_snapshot(path)
-    return json.loads(path.read_text(encoding="utf-8"))
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        raise ValueError(f"Corrupted or unreadable snapshot JSON at {path}: {exc}") from exc
+    if not isinstance(loaded, dict) or "vaults" not in loaded or "stvaults_global" not in loaded:
+        raise ValueError(f"Malformed snapshot JSON structure at {path}")
+    return loaded

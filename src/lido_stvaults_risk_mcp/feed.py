@@ -1,10 +1,11 @@
-"""Export public machine-readable JSON feed and static GitHub Pages monitor dashboard (v0.2.0)."""
+"""Export public machine-readable JSON feed and static GitHub Pages monitor dashboard (v0.3.0)."""
 
 from __future__ import annotations
 
 import html
 import json
-import shutil
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,64 @@ def _rel_str(path: Path) -> str:
     return str(path.relative_to(REPO_ROOT)) if path.is_relative_to(REPO_ROOT) else path.name
 
 
+def _atomic_write_text(path: Path, text: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+    return path
+
+
+def _atomic_copy_bytes(src: Path, dst: Path) -> Path:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    data = src.read_bytes()
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dst.name}.", suffix=".tmp", dir=str(dst.parent))
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, dst)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+    return dst
+
+
+def _fmt_liability_cell(m: dict[str, Any]) -> str:
+    liab = float(m.get("liability_steth", 0.0))
+    is_dust = bool(m.get("is_dust_liability", liab < 0.01))
+    if is_dust:
+        if liab >= 1e-6:
+            return f"{liab:.2e} stETH <span style='color:#94a3b8'>(dust)</span>"
+        return "&lt;0.0001 stETH <span style='color:#94a3b8'>(dust)</span>"
+    return f"{liab:,.2f} stETH ({m['debt_share_pct']}%)"
+
+
+def _fmt_buffer_cell(m: dict[str, Any]) -> str:
+    dd = float(m["pct_drawdown_to_forced_rebalance"])
+    eff_bp = float(m["effective_equity_reserve_bp"])
+    frt_bp = float(m["forced_rebalance_threshold_bp"])
+    if eff_bp < frt_bp or dd < 0.0:
+        return f"<span style='color:#ef4444;font-weight:700'>BREACHED ({dd:+.2f}%)</span>"
+    if abs(dd) < 1e-9:
+        return "0.00%"
+    return f"-{dd:.2f}%"
+
+
 def export_public_feed_and_dashboard(
     snap: dict[str, Any],
     docs_dir: Path = DEFAULT_DOCS_DIR,
@@ -37,8 +96,9 @@ def export_public_feed_and_dashboard(
     routing_1k = route_steth_exit_vs_queue(snap, exit_size_steth=1000.0)
     dg_stress = audit_dual_governance_and_stress(snap)
 
+    schema_ver = str(snap.get("schema_version") or "0.3.0")
     feed_payload = {
-        "schema_version": "0.2.0",
+        "schema_version": schema_ver,
         "generator": "lido-stvaults-risk-mcp",
         "custody_model": "READ_ONLY_ZERO_KEYS",
         "as_of_utc": snap["collected_at_utc"],
@@ -51,12 +111,12 @@ def export_public_feed_and_dashboard(
         "dual_governance_and_stress": dg_stress,
     }
     feed_path = docs_dir / "feed.json"
-    feed_path.write_text(json.dumps(feed_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    _atomic_write_text(feed_path, json.dumps(feed_payload, indent=2, ensure_ascii=False) + "\n")
 
     docs_assets = docs_dir / "assets"
     docs_assets.mkdir(parents=True, exist_ok=True)
-    for svg in assets_dir.glob("*.svg"):
-        shutil.copy2(svg, docs_assets / svg.name)
+    for svg in sorted(assets_dir.glob("*.svg")):
+        _atomic_copy_bytes(svg, docs_assets / svg.name)
 
     ft = fleet["fleet_totals"]
     hc = fleet["health_and_freshness_counts"]
@@ -64,8 +124,40 @@ def export_public_feed_and_dashboard(
     te = routing_1k["target_exit_evaluation"]
     dg = dg_stress["dual_governance"]
 
+    # Hero Card #4: headline bps MUST match the actually recommended exit path
+    rec = str(te["recommendation"])
+    dex_bps = float(te["optimal_multi_dex_split"]["instant_exit_loss_bps"])
+    wq_bps = float(te["queue_opportunity_cost_bps"])
+    wait_d = float(te["assumed_queue_wait_days"])
+    fluid_cap = float(wq.get("fluid_dex_exact_single_swap_cap_steth") or 0.0)
+    fluid_cap_str = f"{fluid_cap:,.0f} stETH"
+
+    if rec == "WITHDRAWAL_QUEUE_1TO1":
+        hero4_val = f"{wq_bps:.2f} bps (Queue)"
+        hero4_note = f"{rec} ({wait_d:.1f}d wait) · Instant DEX split: {dex_bps:.2f} bps · Fluid cap: {fluid_cap_str}"
+    elif rec in ("INSTANT_DEX_SPLIT", "INSTANT_DEX_SPLIT_QUEUE_PAUSED"):
+        hero4_val = f"{dex_bps:.2f} bps (DEX)"
+        hero4_note = f"{rec} · 1:1 Queue wait: {wq_bps:.2f} bps ({wait_d:.1f}d) · Fluid cap: {fluid_cap_str}"
+    elif rec == "HYBRID_DEX_AND_QUEUE" and te.get("optimal_marginal_hybrid_plan"):
+        hp = te["optimal_marginal_hybrid_plan"]
+        hero4_val = f"{float(hp['combined_net_cost_bps']):.2f} bps (Hybrid)"
+        hero4_note = (
+            f"{rec} ({hp['dex_steth']:,.0f} DEX + {hp['queue_steth']:,.0f} Queue) · "
+            f"100% DEX: {dex_bps:.2f} bps · Queue: {wq_bps:.2f} bps · Fluid cap: {fluid_cap_str}"
+        )
+    else:
+        hero4_val = f"{dex_bps:.2f} / {wq_bps:.2f} bps"
+        hero4_note = f"{rec} (DEX vs {wait_d:.1f}d Queue) · Fluid cap: {fluid_cap_str}"
+
+    minting_rows = rebalance["minting_vaults_rebalance_buffers"]
+    total_minting = len(minting_rows)
+    substantive_cnt = sum(
+        1 for m in minting_rows if not m.get("is_dust_liability", float(m.get("liability_steth", 0.0)) < 0.01)
+    )
+    dust_cnt = total_minting - substantive_cnt
+
     rows_html = []
-    for m in rebalance["minting_vaults_rebalance_buffers"]:
+    for m in minting_rows:
         st_badge = (
             f"<span style='color:#f59e0b'>{m['staleness_days']:.1f}d stale</span>"
             if not m["is_report_fresh"]
@@ -81,20 +173,26 @@ def export_public_feed_and_dashboard(
             f"<td><code>{html.escape(m['vault'])}</code></td>"
             f"<td>{m['tier_id']}</td>"
             f"<td>{m['total_value_eth']:,.2f} ETH</td>"
-            f"<td>{m['liability_steth']:,.2f} stETH ({m['debt_share_pct']}%)</td>"
+            f"<td>{_fmt_liability_cell(m)}</td>"
             f"<td>{m['effective_equity_reserve_bp']/100:.2f}% / {m['forced_rebalance_threshold_bp']/100:.2f}%</td>"
-            f"<td>-{m['pct_drawdown_to_forced_rebalance']:.2f}%</td>"
+            f"<td>{_fmt_buffer_cell(m)}</td>"
             f"<td>{pause_badge} ({m.get('post_refresh_settleable_lido_fees_eth', 0.0):.3f} ETH fee)</td>"
             f"<td>{st_badge}</td>"
             f"</tr>"
         )
+
+    minting_subtitle = (
+        f"{total_minting} share-positive vaults ({substantive_cnt} substantive &ge; 0.01 stETH, {dust_cnt} dust &lt; 0.01 stETH)"
+        if dust_cnt > 0
+        else f"{total_minting} active stETH-minting vaults"
+    )
 
     page = f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>Lido V3 stVaults &amp; stETH Exit-Liquidity Risk Monitor (v0.2.0)</title>
+  <title>Lido V3 stVaults &amp; stETH Exit-Liquidity Risk Monitor (v{html.escape(schema_ver)})</title>
   <style>
     body {{ background:#070b16; color:#e2e8f0; font-family:Inter,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif; margin:0; padding:32px 20px; }}
     .wrap {{ max-width:1120px; margin:0 auto; }}
@@ -120,18 +218,18 @@ def export_public_feed_and_dashboard(
       Block <strong>{snap['block_number']}</strong> · As of <code>{html.escape(snap['collected_at_utc'])}</code> ·
       ETH/USD (Chainlink): <strong>${snap['eth_usd_chainlink']:,.2f}</strong> ·
       Machine-readable feed: <a href="feed.json"><code>feed.json</code></a> ·
-      Source: <a href="https://github.com/wuhuplus-svg/lido-stvaults-risk-mcp">GitHub v0.2.0 (MIT, Zero-Custody MCP)</a>
+      Source: <a href="https://github.com/wuhuplus-svg/lido-stvaults-risk-mcp">GitHub v{html.escape(schema_ver)} (MIT, Zero-Custody MCP)</a>
     </div>
     <div class="grid">
       <div class="card">
         <div class="k">Connected Lido V3 stVaults</div>
         <div class="v">{ft['connected_vaults']} Vaults ({ft['total_onchain_value_eth']:,.1f} ETH)</div>
-        <div class="note">Minted: {ft['total_minted_steth']:,.1f} stETH · {history.get('total_historical_merkle_leaves_verified', 0)} 14d Merkle leaves verified</div>
+        <div class="note">Minted: {ft['total_minted_steth']:,.1f} stETH ({total_minting} share-positive) · {history.get('total_historical_merkle_leaves_verified', 0)} 14d Merkle leaves verified</div>
       </div>
       <div class="card">
         <div class="k">Staleness &amp; Deposit Pauses</div>
         <div class="v" style="color:#f59e0b">{hc['stale_onchain_reports']}/{ft['connected_vaults']} ({hc['stale_ratio_pct']}%) Stale</div>
-        <div class="note">{hc['beacon_deposits_paused_vaults']} paused · {ft['total_post_refresh_settleable_fees_eth']:.3f} ETH (${ft['total_post_refresh_settleable_fees_usd']:,.0f}) settleable fees</div>
+        <div class="note">{hc['beacon_deposits_paused_vaults']} paused · {ft['total_post_refresh_settleable_fees_eth']:.3f} ETH (${ft['total_post_refresh_settleable_fees_usd']:,.0f}) fleet settleable fees</div>
       </div>
       <div class="card">
         <div class="k">WithdrawalQueue Unfinalized</div>
@@ -140,12 +238,13 @@ def export_public_feed_and_dashboard(
       </div>
       <div class="card">
         <div class="k">1,000 stETH Optimal Exit</div>
-        <div class="v" style="color:#10b981">{te['optimal_multi_dex_split']['instant_exit_loss_bps']} bps</div>
-        <div class="note">{html.escape(te['recommendation'])} · Fluid live cap: {wq['fluid_dex_exact_single_swap_cap_steth']:,} stETH</div>
+        <div class="v" style="color:#10b981">{html.escape(hero4_val)}</div>
+        <div class="note">{html.escape(hero4_note)}</div>
       </div>
     </div>
 
     <h2>Active stETH-Minting stVaults — Rebalance Buffers &amp; Beacon Deposit Status</h2>
+    <div class="sub" style="margin-bottom:12px;">{minting_subtitle}</div>
     <table>
       <thead>
         <tr>
@@ -166,7 +265,7 @@ def export_public_feed_and_dashboard(
 
     <div class="sub">
       Dual Governance State: <strong>{html.escape(dg['effective_state'])}</strong> ·
-      RageQuit Support: <strong>{dg['current_ragequit_support_pct']:.6f}%</strong>
+      RageQuit Support: <strong>{dg['current_ragequit_support_pct']:.10f}%</strong>
       ({dg['additional_steth_to_first_seal']:,.0f} stETH to 1.0% First Seal).
       Method caveat: All metrics derive strictly from block-pinned Ethereum Mainnet JSON-RPC and cryptographically verified LazyOracle IPFS Merkle trees; zero private keys or off-chain identity guesses.
     </div>
@@ -175,5 +274,5 @@ def export_public_feed_and_dashboard(
 </html>
 """
     index_path = docs_dir / "index.html"
-    index_path.write_text(page, encoding="utf-8")
+    _atomic_write_text(index_path, page)
     return {"feed_json": _rel_str(feed_path), "dashboard_html": _rel_str(index_path)}

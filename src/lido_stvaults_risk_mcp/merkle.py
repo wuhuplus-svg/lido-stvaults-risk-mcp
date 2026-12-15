@@ -1,9 +1,12 @@
-"""Pure-Python Keccak-256, CIDv0 UnixFS SHA-256 verifier, OZ StandardMerkleTree & unsigned Safe builder."""
+"""Pure-Python Keccak-256, EIP-55, CIDv0/CIDv1 UnixFS verifier, OZ Merkle proofs & Safe TX Builder v1.0."""
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import json
 import re
+import time
 from typing import Any
 
 LAZY_ORACLE_ADDRESS = "0x5DB427080200c235F2Ae8Cd17A7be87921f7AD6c"
@@ -14,6 +17,8 @@ SETTLE_LIDO_FEES_SELECTOR = "0xd779f380"
 
 _B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 _B58_MAP = {ch: idx for idx, ch in enumerate(_B58_ALPHABET)}
+_UNIXFS_CHUNK_SIZE = 256 * 1024  # 262,144 bytes (Kubo default)
+_UNIXFS_MAX_LINKS = 174  # Kubo default balanced DAG fan-out
 
 _RC = [
     0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000,
@@ -54,7 +59,9 @@ def _keccak_f1600(state: list[int]) -> None:
                 b[y + 5 * ((2 * x + 3 * y) % 5)] = _rotl64(state[x + 5 * y], _ROT[x][y])
         for x in range(5):
             for y in range(5):
-                state[x + 5 * y] = b[x + 5 * y] ^ ((~b[((x + 1) % 5) + 5 * y] & _MASK64) & b[((x + 2) % 5) + 5 * y])
+                state[x + 5 * y] = b[x + 5 * y] ^ (
+                    (~b[((x + 1) % 5) + 5 * y] & _MASK64) & b[((x + 2) % 5) + 5 * y]
+                )
         state[0] ^= rc
 
 
@@ -81,6 +88,33 @@ def keccak256(data: bytes) -> bytes:
     return bytes(out)
 
 
+def parse_address_bytes(addr: str) -> bytes:
+    """Strictly validate a canonical 20-byte hex Ethereum address (no embedded whitespace)."""
+    m = _HEX20_RE.match(addr) if isinstance(addr, str) else None
+    if not m:
+        raise ValueError(f"Invalid 20-byte Ethereum address: {addr!r}")
+    return bytes.fromhex(m.group(1))
+
+
+def to_checksum_address(addr: str) -> str:
+    """Return canonical EIP-55 mixed-case checksummed Ethereum address using Keccak-256."""
+    hex_lower = parse_address_bytes(addr).hex()
+    digest_hex = keccak256(hex_lower.encode("ascii")).hex()
+    chars = [
+        ch.upper() if (ch in "abcdef" and int(digest_hex[i], 16) >= 8) else ch
+        for i, ch in enumerate(hex_lower)
+    ]
+    return "0x" + "".join(chars)
+
+
+def parse_bytes32(hex_str: str) -> bytes:
+    """Strictly validate a canonical 32-byte hex word (no embedded whitespace or short padding)."""
+    m = _HEX32_RE.match(hex_str) if isinstance(hex_str, str) else None
+    if not m:
+        raise ValueError(f"Invalid 32-byte hex value: {hex_str!r}")
+    return bytes.fromhex(m.group(1))
+
+
 def validate_ipfs_cid(cid: str) -> str:
     """Strict CIDv0/CIDv1 allowlist check preventing path traversal, newline, or SSRF injection."""
     if not isinstance(cid, str) or not _CID_RE.match(cid):
@@ -89,6 +123,8 @@ def validate_ipfs_cid(cid: str) -> str:
 
 
 def _encode_varint(n: int) -> bytes:
+    if n < 0:
+        raise ValueError(f"Varint must be non-negative, got {n}")
     out = bytearray()
     while n >= 0x80:
         out.append((n & 0x7F) | 0x80)
@@ -97,10 +133,31 @@ def _encode_varint(n: int) -> bytes:
     return bytes(out)
 
 
+def _decode_varint(buf: bytes, offset: int = 0) -> tuple[int, int]:
+    val = 0
+    shift = 0
+    pos = offset
+    while pos < len(buf):
+        byte = buf[pos]
+        pos += 1
+        val |= (byte & 0x7F) << shift
+        if (byte & 0x80) == 0:
+            return val, pos
+        shift += 7
+        if shift > 63:
+            raise ValueError("Varint overflow while decoding CID")
+    raise ValueError("Truncated varint while decoding CID")
+
+
 def _base58_decode(s: str) -> bytes:
+    if not isinstance(s, str) or not s:
+        raise ValueError("Empty or non-string Base58 input")
     num = 0
     for ch in s:
-        num = num * 58 + _B58_MAP[ch]
+        digit = _B58_MAP.get(ch)
+        if digit is None:
+            raise ValueError(f"Invalid Base58 character: {ch!r}")
+        num = num * 58 + digit
     raw = num.to_bytes((num.bit_length() + 7) // 8, "big") if num > 0 else b""
     pad = 0
     for ch in s:
@@ -111,38 +168,130 @@ def _base58_decode(s: str) -> bytes:
     return (b"\x00" * pad) + raw
 
 
+def _base32_decode_rfc4648(s: str) -> bytes:
+    if not isinstance(s, str) or not s:
+        raise ValueError("Empty or non-string Base32 input")
+    upper = s.upper()
+    rem = len(upper) % 8
+    if rem in (1, 3, 6):
+        raise ValueError(f"Invalid Base32 length: {len(upper)}")
+    padded = upper + ("=" * ((8 - rem) % 8))
+    try:
+        return base64.b32decode(padded, casefold=False)
+    except Exception as exc:
+        raise ValueError(f"Invalid RFC 4648 Base32 payload: {exc}") from exc
+
+
+def _build_unixfs_leaf_pb(chunk: bytes) -> bytes:
+    """Encode canonical UnixFS File PBNode (omitting empty Data field 2 on 0-byte files)."""
+    n = len(chunk)
+    if n == 0:
+        unixfs_data = b"\x08\x02\x18\x00"
+    else:
+        size_v = _encode_varint(n)
+        unixfs_data = b"\x08\x02\x12" + size_v + chunk + b"\x18" + size_v
+    return b"\x0a" + _encode_varint(len(unixfs_data)) + unixfs_data
+
+
+def _build_balanced_unixfs_dag_pb_root_sha256(
+    raw_bytes: bytes,
+    cid_version: int = 0,
+    raw_leaves: bool = False,
+    chunk_size: int = _UNIXFS_CHUNK_SIZE,
+    max_links: int = _UNIXFS_MAX_LINKS,
+) -> bytes:
+    """Reconstruct canonical Kubo balanced UnixFS DAG-PB root SHA-256 (0-byte, single-block, or multi-block)."""
+    if len(raw_bytes) <= chunk_size:
+        return hashlib.sha256(_build_unixfs_leaf_pb(raw_bytes)).digest()
+
+    level: list[tuple[bytes, int, int]] = []
+    for off in range(0, len(raw_bytes), chunk_size):
+        chunk = raw_bytes[off : off + chunk_size]
+        if raw_leaves:
+            digest = hashlib.sha256(chunk).digest()
+            cid_prefix = b"\x01\x55\x12\x20" if cid_version == 1 else b"\x12\x20"
+            level.append((cid_prefix + digest, len(chunk), len(chunk)))
+        else:
+            pb = _build_unixfs_leaf_pb(chunk)
+            digest = hashlib.sha256(pb).digest()
+            cid_prefix = b"\x01\x70\x12\x20" if cid_version == 1 else b"\x12\x20"
+            level.append((cid_prefix + digest, len(pb), len(chunk)))
+
+    node_cid_prefix = b"\x01\x70\x12\x20" if cid_version == 1 else b"\x12\x20"
+    while len(level) > 1:
+        next_level: list[tuple[bytes, int, int]] = []
+        for idx in range(0, len(level), max_links):
+            group = level[idx : idx + max_links]
+            if len(group) == 1:
+                next_level.append(group[0])
+                continue
+            link_parts: list[bytes] = []
+            for child_cid, child_tsize, _child_fsize in group:
+                pblink = (
+                    b"\x0a"
+                    + _encode_varint(len(child_cid))
+                    + child_cid
+                    + b"\x12\x00"
+                    + b"\x18"
+                    + _encode_varint(child_tsize)
+                )
+                link_parts.append(b"\x12" + _encode_varint(len(pblink)) + pblink)
+            total_fsize = sum(item[2] for item in group)
+            unixfs_data = (
+                b"\x08\x02\x18"
+                + _encode_varint(total_fsize)
+                + b"".join(b"\x20" + _encode_varint(item[2]) for item in group)
+            )
+            pb_node = b"".join(link_parts) + b"\x0a" + _encode_varint(len(unixfs_data)) + unixfs_data
+            digest = hashlib.sha256(pb_node).digest()
+            node_tsize = len(pb_node) + sum(item[1] for item in group)
+            next_level.append((node_cid_prefix + digest, node_tsize, total_fsize))
+        level = next_level
+
+    return level[0][0][-32:]
+
+
 def verify_ipfs_cid_bytes(cid: str, raw_bytes: bytes) -> bool:
-    """Cryptographically verify single-block CIDv0 (`Qm...`) UnixFS DAG-PB SHA-256 content hash locally."""
+    """Cryptographically verify CIDv0 (`Qm...`) or CIDv1 Base32 (`b...`) SHA-256 content hash locally."""
     safe_cid = validate_ipfs_cid(cid)
-    if not safe_cid.startswith("Qm"):
-        raise ValueError(f"Unsupported non-CIDv0 report format for local DAG-PB verification: {safe_cid}")
-    if len(raw_bytes) > 256 * 1024:
-        raise ValueError(f"Single-block UnixFS verifier requires <= 262144 bytes; got {len(raw_bytes)}")
-    mh = _base58_decode(safe_cid)
-    if len(mh) != 34 or mh[:2] != b"\x12\x20":
-        raise ValueError(f"Malformed CIDv0 multihash prefix in {safe_cid}")
-    expected_sha256 = mh[2:]
-    size_varint = _encode_varint(len(raw_bytes))
-    unixfs_data = b"\x08\x02\x12" + size_varint + raw_bytes + b"\x18" + size_varint
-    dag_pb = b"\x0a" + _encode_varint(len(unixfs_data)) + unixfs_data
-    actual_sha256 = hashlib.sha256(dag_pb).digest()
-    return actual_sha256 == expected_sha256
+    if safe_cid.startswith("Qm"):
+        mh = _base58_decode(safe_cid)
+        if len(mh) != 34 or mh[:2] != b"\x12\x20":
+            raise ValueError(f"Malformed CIDv0 multihash prefix in {safe_cid}")
+        expected_sha256 = mh[2:]
+        actual_sha256 = _build_balanced_unixfs_dag_pb_root_sha256(
+            raw_bytes, cid_version=0, raw_leaves=False
+        )
+        return actual_sha256 == expected_sha256
 
+    if safe_cid.startswith("b"):
+        raw_cid = _base32_decode_rfc4648(safe_cid[1:])
+        version, pos = _decode_varint(raw_cid, 0)
+        if version != 1:
+            raise ValueError(f"Unsupported CID version {version} in {safe_cid}")
+        codec, pos = _decode_varint(raw_cid, pos)
+        mh_code, pos = _decode_varint(raw_cid, pos)
+        mh_len, pos = _decode_varint(raw_cid, pos)
+        if mh_code != 0x12 or mh_len != 32 or pos + mh_len != len(raw_cid):
+            raise ValueError(f"Unsupported CIDv1 multihash (code=0x{mh_code:x}, len={mh_len}) in {safe_cid}")
+        expected_sha256 = raw_cid[pos : pos + mh_len]
+        if codec == 0x55:  # raw
+            return hashlib.sha256(raw_bytes).digest() == expected_sha256
+        if codec == 0x70:  # dag-pb
+            if len(raw_bytes) <= _UNIXFS_CHUNK_SIZE:
+                return hashlib.sha256(_build_unixfs_leaf_pb(raw_bytes)).digest() == expected_sha256
+            if (
+                _build_balanced_unixfs_dag_pb_root_sha256(raw_bytes, cid_version=1, raw_leaves=True)
+                == expected_sha256
+            ):
+                return True
+            return (
+                _build_balanced_unixfs_dag_pb_root_sha256(raw_bytes, cid_version=1, raw_leaves=False)
+                == expected_sha256
+            )
+        raise ValueError(f"Unsupported CIDv1 codec 0x{codec:x} in {safe_cid}")
 
-def parse_address_bytes(addr: str) -> bytes:
-    """Strictly validate a canonical 20-byte hex Ethereum address (no embedded whitespace)."""
-    m = _HEX20_RE.match(addr) if isinstance(addr, str) else None
-    if not m:
-        raise ValueError(f"Invalid 20-byte Ethereum address: {addr!r}")
-    return bytes.fromhex(m.group(1))
-
-
-def parse_bytes32(hex_str: str) -> bytes:
-    """Strictly validate a canonical 32-byte hex word (no embedded whitespace or short padding)."""
-    m = _HEX32_RE.match(hex_str) if isinstance(hex_str, str) else None
-    if not m:
-        raise ValueError(f"Invalid 32-byte hex value: {hex_str!r}")
-    return bytes.fromhex(m.group(1))
+    raise ValueError(f"Unsupported IPFS CID format: {safe_cid}")
 
 
 def abi_encode_lazy_oracle_leaf(
@@ -254,6 +403,37 @@ def encode_settle_lido_fees_calldata(vault: str) -> str:
     return "0x" + (selector + addr_word).hex()
 
 
+def _serialize_safe_json_object(value: Any) -> str:
+    """Exact port of safe-global/safe-wallet-monorepo apps/tx-builder/src/lib/checksum.ts serializeJSONObject."""
+    if isinstance(value, list):
+        return "[" + ",".join(_serialize_safe_json_object(el) for el in value) + "]"
+    if isinstance(value, dict):
+        keys = sorted(value.keys())
+        acc = "{" + json.dumps(keys, separators=(",", ":"), ensure_ascii=False)
+        for key in keys:
+            acc += _serialize_safe_json_object(value[key]) + ","
+        return acc + "}"
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+
+
+def calculate_safe_tx_builder_checksum(batch_file: dict[str, Any]) -> str:
+    """Compute Safe TX Builder v1.0 meta.checksum (keccak256 over canonical JSON with meta.name = null)."""
+    meta = dict(batch_file.get("meta") or {})
+    meta.pop("checksum", None)
+    meta["name"] = None
+    payload = {**batch_file, "meta": meta}
+    serialized = _serialize_safe_json_object(payload)
+    return "0x" + keccak256(serialized.encode("utf-8")).hex()
+
+
+def validate_safe_tx_builder_checksum(batch_file: dict[str, Any]) -> bool:
+    """Validate Safe TX Builder v1.0 meta.checksum."""
+    meta = batch_file.get("meta")
+    if not isinstance(meta, dict) or not isinstance(meta.get("checksum"), str):
+        return False
+    return calculate_safe_tx_builder_checksum(batch_file) == meta["checksum"]
+
+
 def build_safe_tx_builder_json(
     vault: str,
     total_value: int,
@@ -267,64 +447,70 @@ def build_safe_tx_builder_json(
     include_update_vault_data: bool = True,
     include_settle_lido_fees: bool = False,
     chain_id: int = 1,
-) -> dict[str, Any]:
-    """Generate Safe Transaction Builder v1.0 unsigned JSON batch (updateVaultData and/or settleLidoFees)."""
-    norm_proof = ["0x" + parse_bytes32(p).hex() for p in proof_hex]
-    txs: list[dict[str, Any]] = []
+    created_at_ms: int | None = None,
+) -> dict[str, Any] | None:
+    """Generate Safe Transaction Builder v1.0 spec-compliant unsigned JSON batch, or None if 0 txs needed."""
+    if not include_update_vault_data and not include_settle_lido_fees:
+        return None
 
+    vault_cs = to_checksum_address(vault)
+    lazy_oracle_cs = to_checksum_address(lazy_oracle)
+    vault_hub_cs = to_checksum_address(vault_hub)
+    norm_proof = ["0x" + parse_bytes32(p).hex() for p in proof_hex]
+    # Validate uint256 bounds consistently with ABI encoder
+    abi_encode_lazy_oracle_leaf(
+        vault_cs,
+        total_value,
+        cumulative_lido_fees,
+        liability_shares,
+        max_liability_shares,
+        slashing_reserve,
+    )
+
+    txs: list[dict[str, Any]] = []
     if include_update_vault_data:
-        calldata = encode_update_vault_data_calldata(
-            vault,
-            total_value,
-            cumulative_lido_fees,
-            liability_shares,
-            max_liability_shares,
-            slashing_reserve,
-            norm_proof,
-        )
         txs.append(
             {
-                "to": lazy_oracle,
+                "to": lazy_oracle_cs,
                 "value": "0",
-                "data": calldata,
+                "data": None,
                 "contractMethod": {
+                    "inputs": [
+                        {"internalType": "address", "name": "_vault", "type": "address"},
+                        {"internalType": "uint256", "name": "_totalValue", "type": "uint256"},
+                        {"internalType": "uint256", "name": "_cumulativeLidoFees", "type": "uint256"},
+                        {"internalType": "uint256", "name": "_liabilityShares", "type": "uint256"},
+                        {"internalType": "uint256", "name": "_maxLiabilityShares", "type": "uint256"},
+                        {"internalType": "uint256", "name": "_slashingReserve", "type": "uint256"},
+                        {"internalType": "bytes32[]", "name": "_proof", "type": "bytes32[]"},
+                    ],
                     "name": "updateVaultData",
                     "payable": False,
-                    "inputs": [
-                        {"name": "_vault", "type": "address"},
-                        {"name": "_totalValue", "type": "uint256"},
-                        {"name": "_cumulativeLidoFees", "type": "uint256"},
-                        {"name": "_liabilityShares", "type": "uint256"},
-                        {"name": "_maxLiabilityShares", "type": "uint256"},
-                        {"name": "_slashingReserve", "type": "uint256"},
-                        {"name": "_proof", "type": "bytes32[]"},
-                    ],
                 },
                 "contractInputsValues": {
-                    "_vault": vault,
-                    "_totalValue": str(total_value),
-                    "_cumulativeLidoFees": str(cumulative_lido_fees),
-                    "_liabilityShares": str(liability_shares),
-                    "_maxLiabilityShares": str(max_liability_shares),
-                    "_slashingReserve": str(slashing_reserve),
-                    "_proof": "[" + ",".join(norm_proof) + "]",
+                    "_vault": vault_cs,
+                    "_totalValue": str(int(total_value)),
+                    "_cumulativeLidoFees": str(int(cumulative_lido_fees)),
+                    "_liabilityShares": str(int(liability_shares)),
+                    "_maxLiabilityShares": str(int(max_liability_shares)),
+                    "_slashingReserve": str(int(slashing_reserve)),
+                    "_proof": json.dumps(norm_proof),
                 },
             }
         )
 
     if include_settle_lido_fees:
-        settle_cd = encode_settle_lido_fees_calldata(vault)
         txs.append(
             {
-                "to": vault_hub,
+                "to": vault_hub_cs,
                 "value": "0",
-                "data": settle_cd,
+                "data": None,
                 "contractMethod": {
+                    "inputs": [{"internalType": "address", "name": "_vault", "type": "address"}],
                     "name": "settleLidoFees",
                     "payable": False,
-                    "inputs": [{"name": "_vault", "type": "address"}],
                 },
-                "contractInputsValues": {"_vault": vault},
+                "contractInputsValues": {"_vault": vault_cs},
             }
         )
 
@@ -333,15 +519,19 @@ def build_safe_tx_builder_json(
         steps_desc.append("LazyOracle Refresh")
     if include_settle_lido_fees:
         steps_desc.append("Fee Settlement")
-    label = " + ".join(steps_desc) or "No-Op"
+    label = " + ".join(steps_desc)
 
-    return {
+    created_ms = int(time.time() * 1000) if created_at_ms is None else int(created_at_ms)
+    batch: dict[str, Any] = {
         "version": "1.0",
         "chainId": str(chain_id),
+        "createdAt": created_ms,
         "meta": {
-            "name": f"Lido V3 {label} ({vault[:10]}...)",
+            "name": f"Lido V3 {label} ({vault_cs[:10]}...)",
             "description": "Unsigned non-custodial Lido V3 LazyOracle Merkle proof refresh & fee settlement batch",
             "txBuilderVersion": "1.16.5",
         },
         "transactions": txs,
     }
+    batch["meta"]["checksum"] = calculate_safe_tx_builder_checksum(batch)
+    return batch
