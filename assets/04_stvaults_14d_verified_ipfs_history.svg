@@ -1,42 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 410" width="960" height="410" font-family="Inter,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
 <rect width="100%" height="100%" fill="#0b1020" rx="14"/>
 <text x="32" y="40" fill="#f8fafc" font-size="18.5" font-weight="700">14-Day Verified LazyOracle IPFS Merkle Chain — stVaults TVL &amp; Cumulative Lido Fees</text>
-<text x="32" y="64" fill="#94a3b8" font-size="12.5">14 daily CIDs (336 verified Merkle proofs) · Annualized fee run-rate: 15.08 ETH/yr</text>
+<text x="32" y="64" fill="#94a3b8" font-size="12.5">14 daily CIDs (336 verified Merkle proofs) · Annualized fee run-rate: 15.09 ETH/yr</text>
 <rect x="84" y="94" width="720" height="224" fill="#111827" stroke="#1e293b" rx="6"/>
-<polyline fill="none" stroke="#38bdf8" stroke-width="3" points="118,152 168,149 218,149 268,149 318,149 368,149 418,149 469,148 519,148 569,148 619,148 669,148 719,148 770,265"/>
-<polyline fill="none" stroke="#10b981" stroke-width="2.5" stroke-dasharray="5,3" points="118,272 168,265 218,250 268,240 318,222 368,208 418,200 469,193 519,185 569,177 619,169 669,161 719,154 770,146"/>
-<circle cx="118" cy="152" r="4" fill="#38bdf8"/>
-<text x="118" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-01</text>
+<polyline fill="none" stroke="#38bdf8" stroke-width="3" points="118,149 168,149 218,149 268,149 318,149 368,149 418,148 469,148 519,148 569,148 619,148 669,148 719,265 770,265"/>
+<polyline fill="none" stroke="#10b981" stroke-width="2.5" stroke-dasharray="5,3" points="118,272 168,257 218,248 268,230 318,216 368,208 418,201 469,193 519,185 569,177 619,169 669,162 719,154 770,146"/>
+<circle cx="118" cy="149" r="4" fill="#38bdf8"/>
+<text x="118" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-02</text>
 <circle cx="168" cy="149" r="4" fill="#38bdf8"/>
 <circle cx="218" cy="149" r="4" fill="#38bdf8"/>
-<text x="218" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-03</text>
+<text x="218" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-04</text>
 <circle cx="268" cy="149" r="4" fill="#38bdf8"/>
 <circle cx="318" cy="149" r="4" fill="#38bdf8"/>
-<text x="318" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-05</text>
+<text x="318" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-06</text>
 <circle cx="368" cy="149" r="4" fill="#38bdf8"/>
-<circle cx="418" cy="149" r="4" fill="#38bdf8"/>
-<text x="418" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-07</text>
+<circle cx="418" cy="148" r="4" fill="#38bdf8"/>
+<text x="418" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-08</text>
 <circle cx="469" cy="148" r="4" fill="#38bdf8"/>
 <circle cx="519" cy="148" r="4" fill="#38bdf8"/>
-<text x="519" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-09</text>
+<text x="519" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-10</text>
 <circle cx="569" cy="148" r="4" fill="#38bdf8"/>
 <circle cx="619" cy="148" r="4" fill="#38bdf8"/>
-<text x="619" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-11</text>
+<text x="619" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-12</text>
 <circle cx="669" cy="148" r="4" fill="#38bdf8"/>
-<circle cx="719" cy="148" r="4" fill="#38bdf8"/>
-<text x="719" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-13</text>
+<circle cx="719" cy="265" r="4" fill="#38bdf8"/>
+<text x="719" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-14</text>
 <circle cx="770" cy="265" r="4" fill="#38bdf8"/>
-<text x="770" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-14</text>
+<text x="770" y="338" text-anchor="middle" fill="#94a3b8" font-size="10">12-15</text>
 <circle cx="118" cy="272" r="4" fill="#10b981"/>
 <circle cx="770" cy="146" r="4" fill="#10b981"/>
-<text x="124" y="140" text-anchor="start" fill="#38bdf8" font-size="10.5" font-weight="600">18,221 ETH</text>
-<text x="124" y="290" text-anchor="start" fill="#10b981" font-size="10.5" font-weight="600">7.792 ETH fees</text>
+<text x="124" y="137" text-anchor="start" fill="#38bdf8" font-size="10.5" font-weight="600">18,247 ETH</text>
+<text x="124" y="290" text-anchor="start" fill="#10b981" font-size="10.5" font-weight="600">7.826 ETH fees</text>
 <text x="469" y="136" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="600">18,257 ETH</text>
-<text x="719" y="136" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="600">18,259 ETH</text>
+<text x="719" y="253" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="600">17,240 ETH</text>
 <line x1="775" y1="265" x2="812" y2="265" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.55"/>
-<text x="816" y="269" text-anchor="start" fill="#38bdf8" font-size="11" font-weight="700">17,240 ETH TVL</text>
+<text x="816" y="269" text-anchor="start" fill="#38bdf8" font-size="11" font-weight="700">17,241 ETH TVL</text>
 <line x1="775" y1="146" x2="812" y2="146" stroke="#10b981" stroke-width="1" stroke-opacity="0.55"/>
-<text x="816" y="150" text-anchor="start" fill="#10b981" font-size="11" font-weight="700">8.329 ETH fees</text>
+<text x="816" y="150" text-anchor="start" fill="#10b981" font-size="11" font-weight="700">8.364 ETH fees</text>
 <text x="84" y="378" fill="#38bdf8" font-size="12" font-weight="600">● Solid Blue = Total Verified stVaults Value (ETH)</text>
 <text x="450" y="378" fill="#10b981" font-size="12" font-weight="600">--- Dashed Green = Cumulative Accrued Lido Protocol Fees (ETH)</text>
 </svg>
