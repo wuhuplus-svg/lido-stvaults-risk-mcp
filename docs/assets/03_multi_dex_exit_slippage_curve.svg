@@ -6,43 +6,43 @@
 <line x1="108" y1="87" x2="132" y2="87" stroke="#38bdf8" stroke-width="3"/>
 <text x="140" y="91" fill="#e2e8f0" font-size="11.5" font-weight="600">Optimal Multi-DEX Split (bps)</text>
 <line x1="358" y1="87" x2="384" y2="87" stroke="#10b981" stroke-width="2" stroke-dasharray="6,4"/>
-<text x="392" y="91" fill="#10b981" font-size="11.5" font-weight="600">1:1 WithdrawalQueue Cost = 14.36 bps (18.6d wait @ 2.82% APR)</text>
+<text x="392" y="91" fill="#10b981" font-size="11.5" font-weight="600">1:1 WithdrawalQueue Cost = 13.81 bps (18.9d wait @ 2.67% APR)</text>
 <rect x="92" y="112" width="748" height="224" fill="#111827" stroke="#1e293b" rx="6"/>
 <line x1="92" y1="328" x2="840" y2="328" stroke="#1e293b" stroke-width="1"/>
 <text x="82" y="332" text-anchor="end" fill="#94a3b8" font-size="10.5">0</text>
 <line x1="92" y1="262" x2="840" y2="262" stroke="#1e293b" stroke-width="1"/>
 <text x="82" y="266" text-anchor="end" fill="#94a3b8" font-size="10.5">5</text>
-<line x1="92" y1="239" x2="840" y2="239" stroke="#1e293b" stroke-width="1"/>
-<text x="82" y="243" text-anchor="end" fill="#94a3b8" font-size="10.5">10</text>
-<line x1="92" y1="207" x2="840" y2="207" stroke="#1e293b" stroke-width="1"/>
-<text x="82" y="211" text-anchor="end" fill="#94a3b8" font-size="10.5">25</text>
-<line x1="92" y1="182" x2="840" y2="182" stroke="#1e293b" stroke-width="1"/>
-<text x="82" y="186" text-anchor="end" fill="#94a3b8" font-size="10.5">50</text>
-<line x1="92" y1="157" x2="840" y2="157" stroke="#1e293b" stroke-width="1"/>
-<text x="82" y="161" text-anchor="end" fill="#94a3b8" font-size="10.5">100</text>
-<line x1="92" y1="227" x2="840" y2="227" stroke="#10b981" stroke-width="2" stroke-dasharray="6,4"/>
-<text x="850" y="231" fill="#10b981" font-size="11" font-weight="600">14.4 bp (WQ)</text>
-<polyline fill="none" stroke="#38bdf8" stroke-width="3" points="134,247 244,247 355,246 466,245 576,244 687,241 798,144"/>
-<circle cx="134" cy="247" r="4.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
-<text x="134" y="267" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">7.8 bp</text>
+<line x1="92" y1="240" x2="840" y2="240" stroke="#1e293b" stroke-width="1"/>
+<text x="82" y="244" text-anchor="end" fill="#94a3b8" font-size="10.5">10</text>
+<line x1="92" y1="208" x2="840" y2="208" stroke="#1e293b" stroke-width="1"/>
+<text x="82" y="212" text-anchor="end" fill="#94a3b8" font-size="10.5">25</text>
+<line x1="92" y1="183" x2="840" y2="183" stroke="#1e293b" stroke-width="1"/>
+<text x="82" y="187" text-anchor="end" fill="#94a3b8" font-size="10.5">50</text>
+<line x1="92" y1="158" x2="840" y2="158" stroke="#1e293b" stroke-width="1"/>
+<text x="82" y="162" text-anchor="end" fill="#94a3b8" font-size="10.5">100</text>
+<line x1="92" y1="229" x2="840" y2="229" stroke="#10b981" stroke-width="2" stroke-dasharray="6,4"/>
+<text x="850" y="233" fill="#10b981" font-size="11" font-weight="600">13.8 bp (WQ)</text>
+<polyline fill="none" stroke="#38bdf8" stroke-width="3" points="134,245 244,245 355,244 466,243 576,242 687,239 798,144"/>
+<circle cx="134" cy="245" r="4.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
+<text x="134" y="265" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">8.5 bp</text>
 <text x="134" y="356" text-anchor="middle" fill="#94a3b8" font-size="10.5">100</text>
-<circle cx="244" cy="247" r="4.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
-<text x="244" y="267" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">8.0 bp</text>
+<circle cx="244" cy="245" r="4.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
+<text x="244" y="265" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">8.6 bp</text>
 <text x="244" y="356" text-anchor="middle" fill="#94a3b8" font-size="10.5">500</text>
-<circle cx="355" cy="246" r="4.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
-<text x="355" y="266" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">8.0 bp</text>
+<circle cx="355" cy="244" r="4.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
+<text x="355" y="264" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">8.7 bp</text>
 <text x="355" y="356" text-anchor="middle" fill="#94a3b8" font-size="10.5">1,000</text>
-<circle cx="466" cy="245" r="4.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
-<text x="466" y="265" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">8.3 bp</text>
+<circle cx="466" cy="243" r="4.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
+<text x="466" y="263" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">8.9 bp</text>
 <text x="466" y="356" text-anchor="middle" fill="#94a3b8" font-size="10.5">2,500</text>
-<circle cx="576" cy="244" r="4.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
-<text x="576" y="264" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">8.7 bp</text>
+<circle cx="576" cy="242" r="4.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
+<text x="576" y="262" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">9.4 bp</text>
 <text x="576" y="356" text-anchor="middle" fill="#94a3b8" font-size="10.5">5,000</text>
-<circle cx="687" cy="241" r="4.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
-<text x="687" y="261" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">9.5 bp</text>
+<circle cx="687" cy="239" r="4.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
+<text x="687" y="259" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">10.2 bp</text>
 <text x="687" y="356" text-anchor="middle" fill="#94a3b8" font-size="10.5">10,000</text>
 <circle cx="798" cy="144" r="4.5" fill="#38bdf8" stroke="#0b1020" stroke-width="2"/>
-<text x="798" y="132" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">141.5 bp</text>
+<text x="798" y="132" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">144.7 bp</text>
 <text x="798" y="356" text-anchor="middle" fill="#94a3b8" font-size="10.5">25,000</text>
 <text x="466" y="396" text-anchor="middle" fill="#cbd5e1" font-size="12" font-weight="600">Exit Size (stETH)</text>
 <text x="26" y="224" text-anchor="middle" fill="#cbd5e1" font-size="12" font-weight="600" transform="rotate(-90 26 224)">Cost (bps, log₁₀ scale)</text>
