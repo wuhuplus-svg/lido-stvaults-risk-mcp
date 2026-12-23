@@ -1,34 +1,34 @@
 {
   "schema_version": "0.3.0",
-  "collected_at_utc": "2026-12-23T13:45:09.403941+00:00",
+  "collected_at_utc": "2026-12-23T22:54:29.386591+00:00",
   "chain_id": 1,
   "rpc_endpoint": "https://ethereum-rpc.publicnode.com",
   "ipfs_gateway": "https://gateway.pinata.cloud/ipfs/",
-  "block_number": 26693469,
-  "block_tag": "0x1974f5d",
-  "block_timestamp": 1798033499,
-  "base_fee_gwei": 0.1703,
-  "eth_usd_chainlink": 1506.2,
-  "eth_usd_updated_at": 1798032803,
+  "block_number": 26696190,
+  "block_tag": "0x19759fe",
+  "block_timestamp": 1798066463,
+  "base_fee_gwei": 0.1638,
+  "eth_usd_chainlink": 1514.93,
+  "eth_usd_updated_at": 1798066271,
   "core_steth": {
-    "total_pooled_eth": 9616284.9728,
-    "total_shares": 7675667.5638,
+    "total_pooled_eth": 9617193.6112,
+    "total_shares": 7676392.8342,
     "steth_per_wsteth_rate": 1.25282718,
-    "buffered_eth": 11.3691
+    "buffered_eth": 24.0076
   },
   "withdrawal_queue": {
     "contract": "0x889edC2eDab5f40e902b864aD4d7AdE8E412F9B1",
     "is_paused": false,
-    "unfinalized_steth": 282531.9838,
-    "unfinalized_requests": 1066,
-    "claimable_locked_eth": 34107.2477,
+    "unfinalized_steth": 282593.0693,
+    "unfinalized_requests": 1072,
+    "claimable_locked_eth": 32749.5311,
     "last_finalized_request_id": 144116,
-    "last_request_id": 145182,
-    "head_unfinalized_wait_days": 15.7106,
+    "last_request_id": 145188,
+    "head_unfinalized_wait_days": 16.0921,
     "trailing_finalization_eth_per_day": 24325.47,
-    "estimated_tail_wait_days": 15.7106,
-    "live_7d_staking_apr_pct": 3.5627,
-    "live_14d_staking_apr_pct": 2.8901
+    "estimated_tail_wait_days": 16.0921,
+    "live_7d_staking_apr_pct": 3.269,
+    "live_14d_staking_apr_pct": 2.7921
   },
   "stvaults_global": {
     "lido_locator": "0xC1d0b3DE6792Bf6b4b37EccdcC24e45978Cfd2Eb",
@@ -64,8 +64,8 @@
     "effective_state": "Normal",
     "persisted_state_code": 1,
     "persisted_state": "Normal",
-    "ragequit_support_d16": "1198425",
-    "ragequit_support_pct": 1.198425e-10,
+    "ragequit_support_d16": "1198312",
+    "ragequit_support_pct": 1.198312e-10,
     "first_seal_threshold_pct": 1.0,
     "second_seal_threshold_pct": 10.0,
     "locked_steth_shares": 9e-06,
@@ -75,15 +75,15 @@
     "locked_steth_equivalent": 1.2e-05
   },
   "dex_spot_reserves": {
-    "curve_legacy_eth": 12766.9015,
-    "curve_legacy_steth": 23951.9054,
-    "curve_ng_eth": 1893.5929,
-    "curve_ng_steth": 4703.0333,
-    "univ3_1bp_weth": 1050.2042,
-    "univ3_1bp_wsteth": 949.9661,
-    "univ3_5bp_weth": 91.4696,
-    "univ3_5bp_wsteth": 117.0589,
-    "fluid_exact_max_single_swap_steth": 5188,
+    "curve_legacy_eth": 12706.8157,
+    "curve_legacy_steth": 24012.0531,
+    "curve_ng_eth": 1904.6215,
+    "curve_ng_steth": 4692.0071,
+    "univ3_1bp_weth": 830.8105,
+    "univ3_1bp_wsteth": 1109.4919,
+    "univ3_5bp_weth": 91.4864,
+    "univ3_5bp_wsteth": 117.0455,
+    "fluid_exact_max_single_swap_steth": 5876,
     "fluid_cap_exceeds_probe_ceiling": false
   },
   "dex_quote_grid": [
@@ -94,35 +94,35 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 45.957424,
-          "effective_price_eth_per_steth": 0.999074,
-          "discount_plus_slippage_bps": 9.26
+          "eth_out": 45.956847,
+          "effective_price_eth_per_steth": 0.999062,
+          "discount_plus_slippage_bps": 9.38
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 45.956181,
-          "effective_price_eth_per_steth": 0.999047,
-          "discount_plus_slippage_bps": 9.53
+          "eth_out": 45.956771,
+          "effective_price_eth_per_steth": 0.99906,
+          "discount_plus_slippage_bps": 9.4
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 45.957454,
-          "effective_price_eth_per_steth": 0.999075,
-          "discount_plus_slippage_bps": 9.25
+          "eth_out": 45.956199,
+          "effective_price_eth_per_steth": 0.999048,
+          "discount_plus_slippage_bps": 9.52
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 45.95395,
-          "effective_price_eth_per_steth": 0.998999,
-          "discount_plus_slippage_bps": 10.01
+          "eth_out": 45.956053,
+          "effective_price_eth_per_steth": 0.999045,
+          "discount_plus_slippage_bps": 9.55
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 45.931128,
+          "eth_out": 45.931144,
           "effective_price_eth_per_steth": 0.998503,
           "discount_plus_slippage_bps": 14.97
         }
@@ -135,37 +135,37 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 77.927547,
-          "effective_price_eth_per_steth": 0.999071,
-          "discount_plus_slippage_bps": 9.29
+          "eth_out": 77.926565,
+          "effective_price_eth_per_steth": 0.999059,
+          "discount_plus_slippage_bps": 9.41
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 77.924194,
-          "effective_price_eth_per_steth": 0.999028,
-          "discount_plus_slippage_bps": 9.72
+          "eth_out": 77.92522,
+          "effective_price_eth_per_steth": 0.999041,
+          "discount_plus_slippage_bps": 9.59
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 77.927804,
-          "effective_price_eth_per_steth": 0.999074,
-          "discount_plus_slippage_bps": 9.26
+          "eth_out": 77.925677,
+          "effective_price_eth_per_steth": 0.999047,
+          "discount_plus_slippage_bps": 9.53
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 77.921254,
-          "effective_price_eth_per_steth": 0.99899,
-          "discount_plus_slippage_bps": 10.1
+          "eth_out": 77.924955,
+          "effective_price_eth_per_steth": 0.999038,
+          "discount_plus_slippage_bps": 9.62
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 77.856895,
-          "effective_price_eth_per_steth": 0.998165,
-          "discount_plus_slippage_bps": 18.35
+          "eth_out": 77.856923,
+          "effective_price_eth_per_steth": 0.998166,
+          "discount_plus_slippage_bps": 18.34
         }
       }
     },
@@ -176,37 +176,37 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 86.919105,
-          "effective_price_eth_per_steth": 0.99907,
-          "discount_plus_slippage_bps": 9.3
+          "eth_out": 86.918009,
+          "effective_price_eth_per_steth": 0.999058,
+          "discount_plus_slippage_bps": 9.42
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 86.914965,
-          "effective_price_eth_per_steth": 0.999023,
-          "discount_plus_slippage_bps": 9.77
+          "eth_out": 86.916117,
+          "effective_price_eth_per_steth": 0.999036,
+          "discount_plus_slippage_bps": 9.64
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 86.919458,
-          "effective_price_eth_per_steth": 0.999074,
-          "discount_plus_slippage_bps": 9.26
+          "eth_out": 86.917085,
+          "effective_price_eth_per_steth": 0.999047,
+          "discount_plus_slippage_bps": 9.53
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 86.911935,
-          "effective_price_eth_per_steth": 0.998988,
-          "discount_plus_slippage_bps": 10.12
+          "eth_out": 86.916131,
+          "effective_price_eth_per_steth": 0.999036,
+          "discount_plus_slippage_bps": 9.64
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 86.832129,
-          "effective_price_eth_per_steth": 0.99807,
-          "discount_plus_slippage_bps": 19.3
+          "eth_out": 86.83216,
+          "effective_price_eth_per_steth": 0.998071,
+          "discount_plus_slippage_bps": 19.29
         }
       }
     },
@@ -217,37 +217,37 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 90.915347,
-          "effective_price_eth_per_steth": 0.99907,
-          "discount_plus_slippage_bps": 9.3
+          "eth_out": 90.914201,
+          "effective_price_eth_per_steth": 0.999057,
+          "discount_plus_slippage_bps": 9.43
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 90.91083,
-          "effective_price_eth_per_steth": 0.99902,
-          "discount_plus_slippage_bps": 9.8
+          "eth_out": 90.912039,
+          "effective_price_eth_per_steth": 0.999033,
+          "discount_plus_slippage_bps": 9.67
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 90.915747,
-          "effective_price_eth_per_steth": 0.999074,
-          "discount_plus_slippage_bps": 9.26
+          "eth_out": 90.913265,
+          "effective_price_eth_per_steth": 0.999047,
+          "discount_plus_slippage_bps": 9.53
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 90.907776,
-          "effective_price_eth_per_steth": 0.998987,
-          "discount_plus_slippage_bps": 10.13
+          "eth_out": 90.912199,
+          "effective_price_eth_per_steth": 0.999035,
+          "discount_plus_slippage_bps": 9.65
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 90.679869,
-          "effective_price_eth_per_steth": 0.996482,
-          "discount_plus_slippage_bps": 35.18
+          "eth_out": 90.683212,
+          "effective_price_eth_per_steth": 0.996519,
+          "discount_plus_slippage_bps": 34.81
         }
       }
     },
@@ -258,37 +258,37 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 95.910646,
-          "effective_price_eth_per_steth": 0.999069,
-          "discount_plus_slippage_bps": 9.31
+          "eth_out": 95.909436,
+          "effective_price_eth_per_steth": 0.999057,
+          "discount_plus_slippage_bps": 9.43
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 95.905632,
-          "effective_price_eth_per_steth": 0.999017,
-          "discount_plus_slippage_bps": 9.83
+          "eth_out": 95.906912,
+          "effective_price_eth_per_steth": 0.99903,
+          "discount_plus_slippage_bps": 9.7
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 95.911108,
-          "effective_price_eth_per_steth": 0.999074,
-          "discount_plus_slippage_bps": 9.26
+          "eth_out": 95.90849,
+          "effective_price_eth_per_steth": 0.999047,
+          "discount_plus_slippage_bps": 9.53
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 95.902563,
-          "effective_price_eth_per_steth": 0.998985,
-          "discount_plus_slippage_bps": 10.15
+          "eth_out": 95.907273,
+          "effective_price_eth_per_steth": 0.999034,
+          "discount_plus_slippage_bps": 9.66
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.951349,
-          "discount_plus_slippage_bps": 486.51
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.951525,
+          "discount_plus_slippage_bps": 484.75
         }
       }
     },
@@ -299,37 +299,37 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 99.906881,
-          "effective_price_eth_per_steth": 0.999069,
-          "discount_plus_slippage_bps": 9.31
+          "eth_out": 99.905621,
+          "effective_price_eth_per_steth": 0.999056,
+          "discount_plus_slippage_bps": 9.44
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 99.90145,
-          "effective_price_eth_per_steth": 0.999015,
-          "discount_plus_slippage_bps": 9.85
+          "eth_out": 99.902788,
+          "effective_price_eth_per_steth": 0.999028,
+          "discount_plus_slippage_bps": 9.72
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 99.907395,
-          "effective_price_eth_per_steth": 0.999074,
-          "discount_plus_slippage_bps": 9.26
+          "eth_out": 99.904668,
+          "effective_price_eth_per_steth": 0.999047,
+          "discount_plus_slippage_bps": 9.53
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 99.89838,
-          "effective_price_eth_per_steth": 0.998984,
-          "discount_plus_slippage_bps": 10.16
+          "eth_out": 99.903326,
+          "effective_price_eth_per_steth": 0.999033,
+          "discount_plus_slippage_bps": 9.67
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.913295,
-          "discount_plus_slippage_bps": 867.05
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.913464,
+          "discount_plus_slippage_bps": 865.36
         }
       }
     },
@@ -340,37 +340,78 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 249.763245,
-          "effective_price_eth_per_steth": 0.999053,
-          "discount_plus_slippage_bps": 9.47
+          "eth_out": 249.760048,
+          "effective_price_eth_per_steth": 0.99904,
+          "discount_plus_slippage_bps": 9.6
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 249.728157,
-          "effective_price_eth_per_steth": 0.998913,
-          "discount_plus_slippage_bps": 10.87
+          "eth_out": 249.731938,
+          "effective_price_eth_per_steth": 0.998928,
+          "discount_plus_slippage_bps": 10.72
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 249.767706,
-          "effective_price_eth_per_steth": 0.999071,
-          "discount_plus_slippage_bps": 9.29
+          "eth_out": 249.760888,
+          "effective_price_eth_per_steth": 0.999044,
+          "discount_plus_slippage_bps": 9.56
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 249.7327,
-          "effective_price_eth_per_steth": 0.998931,
-          "discount_plus_slippage_bps": 10.69
+          "eth_out": 249.74958,
+          "effective_price_eth_per_steth": 0.998998,
+          "discount_plus_slippage_bps": 10.02
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.365318,
-          "discount_plus_slippage_bps": 6346.82
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.365385,
+          "discount_plus_slippage_bps": 6346.15
+        }
+      }
+    },
+    {
+      "input_steth": 415,
+      "equivalent_wsteth": 331.250795,
+      "venues": {
+        "curve_legacy_steth_eth": {
+          "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
+          "available": true,
+          "eth_out": 414.594217,
+          "effective_price_eth_per_steth": 0.999022,
+          "discount_plus_slippage_bps": 9.78
+        },
+        "curve_ng_steth_eth": {
+          "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
+          "available": true,
+          "eth_out": 414.500299,
+          "effective_price_eth_per_steth": 0.998796,
+          "discount_plus_slippage_bps": 12.04
+        },
+        "fluid_wsteth_eth": {
+          "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
+          "available": true,
+          "eth_out": 414.601647,
+          "effective_price_eth_per_steth": 0.99904,
+          "discount_plus_slippage_bps": 9.6
+        },
+        "univ3_wsteth_weth_1bp": {
+          "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
+          "available": true,
+          "eth_out": 414.557977,
+          "effective_price_eth_per_steth": 0.998935,
+          "discount_plus_slippage_bps": 10.65
+        },
+        "univ3_wsteth_weth_5bp": {
+          "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
+          "available": true,
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.220112,
+          "discount_plus_slippage_bps": 7798.88
         }
       }
     },
@@ -381,201 +422,242 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 499.51295,
-          "effective_price_eth_per_steth": 0.999026,
-          "discount_plus_slippage_bps": 9.74
+          "eth_out": 499.506395,
+          "effective_price_eth_per_steth": 0.999013,
+          "discount_plus_slippage_bps": 9.87
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 499.348643,
-          "effective_price_eth_per_steth": 0.998697,
-          "discount_plus_slippage_bps": 13.03
+          "eth_out": 499.358269,
+          "effective_price_eth_per_steth": 0.998717,
+          "discount_plus_slippage_bps": 12.83
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 499.532805,
-          "effective_price_eth_per_steth": 0.999066,
-          "discount_plus_slippage_bps": 9.34
+          "eth_out": 499.51917,
+          "effective_price_eth_per_steth": 0.999038,
+          "discount_plus_slippage_bps": 9.62
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 499.383151,
-          "effective_price_eth_per_steth": 0.998766,
-          "discount_plus_slippage_bps": 12.34
+          "eth_out": 499.409447,
+          "effective_price_eth_per_steth": 0.998819,
+          "discount_plus_slippage_bps": 11.81
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.182659,
-          "discount_plus_slippage_bps": 8173.41
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.182693,
+          "discount_plus_slippage_bps": 8173.07
         }
       }
     },
     {
-      "input_steth": 525,
-      "equivalent_wsteth": 419.05221,
+      "input_steth": 706,
+      "equivalent_wsteth": 563.525448,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 524.48715,
-          "effective_price_eth_per_steth": 0.999023,
-          "discount_plus_slippage_bps": 9.77
+          "eth_out": 705.286594,
+          "effective_price_eth_per_steth": 0.99899,
+          "discount_plus_slippage_bps": 10.1
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 524.30261,
-          "effective_price_eth_per_steth": 0.998672,
-          "discount_plus_slippage_bps": 13.28
+          "eth_out": 704.926597,
+          "effective_price_eth_per_steth": 0.99848,
+          "discount_plus_slippage_bps": 15.2
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 524.509171,
-          "effective_price_eth_per_steth": 0.999065,
-          "discount_plus_slippage_bps": 9.35
+          "eth_out": 705.318034,
+          "effective_price_eth_per_steth": 0.999034,
+          "discount_plus_slippage_bps": 9.66
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 524.339381,
-          "effective_price_eth_per_steth": 0.998742,
-          "discount_plus_slippage_bps": 12.58
+          "eth_out": 704.860132,
+          "effective_price_eth_per_steth": 0.998385,
+          "discount_plus_slippage_bps": 16.15
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.173961,
-          "discount_plus_slippage_bps": 8260.39
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.129386,
+          "discount_plus_slippage_bps": 8706.14
         }
       }
     },
     {
-      "input_steth": 893,
-      "equivalent_wsteth": 712.787855,
+      "input_steth": 789,
+      "equivalent_wsteth": 629.775607,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 892.090434,
-          "effective_price_eth_per_steth": 0.998981,
-          "discount_plus_slippage_bps": 10.19
+          "eth_out": 788.195174,
+          "effective_price_eth_per_steth": 0.99898,
+          "discount_plus_slippage_bps": 10.2
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 891.3497,
-          "effective_price_eth_per_steth": 0.998152,
-          "discount_plus_slippage_bps": 18.48
+          "eth_out": 787.706287,
+          "effective_price_eth_per_steth": 0.99836,
+          "discount_plus_slippage_bps": 16.4
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 892.158269,
-          "effective_price_eth_per_steth": 0.999057,
-          "discount_plus_slippage_bps": 9.43
+          "eth_out": 788.236494,
+          "effective_price_eth_per_steth": 0.999032,
+          "discount_plus_slippage_bps": 9.68
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 891.466459,
-          "effective_price_eth_per_steth": 0.998283,
-          "discount_plus_slippage_bps": 17.17
+          "eth_out": 787.481522,
+          "effective_price_eth_per_steth": 0.998075,
+          "discount_plus_slippage_bps": 19.25
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.102273,
-          "discount_plus_slippage_bps": 8977.27
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.115775,
+          "discount_plus_slippage_bps": 8842.25
         }
       }
     },
     {
-      "input_steth": 947,
-      "equivalent_wsteth": 755.890368,
+      "input_steth": 831,
+      "equivalent_wsteth": 663.299784,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 946.029467,
+          "eth_out": 830.148273,
           "effective_price_eth_per_steth": 0.998975,
           "discount_plus_slippage_bps": 10.25
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 945.146542,
-          "effective_price_eth_per_steth": 0.998043,
-          "discount_plus_slippage_bps": 19.57
+          "eth_out": 829.5816,
+          "effective_price_eth_per_steth": 0.998293,
+          "discount_plus_slippage_bps": 17.07
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 946.106303,
-          "effective_price_eth_per_steth": 0.999056,
-          "discount_plus_slippage_bps": 9.44
+          "eth_out": 830.195123,
+          "effective_price_eth_per_steth": 0.999031,
+          "discount_plus_slippage_bps": 9.69
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 945.30525,
-          "effective_price_eth_per_steth": 0.99821,
-          "discount_plus_slippage_bps": 17.9
+          "eth_out": 827.387835,
+          "effective_price_eth_per_steth": 0.995653,
+          "discount_plus_slippage_bps": 43.47
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.096441,
-          "discount_plus_slippage_bps": 9035.59
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.109923,
+          "discount_plus_slippage_bps": 8900.77
         }
       }
     },
     {
-      "input_steth": 998,
-      "equivalent_wsteth": 796.598297,
+      "input_steth": 872,
+      "equivalent_wsteth": 696.025766,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 996.971218,
-          "effective_price_eth_per_steth": 0.998969,
-          "discount_plus_slippage_bps": 10.31
+          "eth_out": 871.102068,
+          "effective_price_eth_per_steth": 0.99897,
+          "discount_plus_slippage_bps": 10.3
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 995.932108,
-          "effective_price_eth_per_steth": 0.997928,
-          "discount_plus_slippage_bps": 20.72
+          "eth_out": 870.449974,
+          "effective_price_eth_per_steth": 0.998222,
+          "discount_plus_slippage_bps": 17.78
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 997.057112,
-          "effective_price_eth_per_steth": 0.999055,
-          "discount_plus_slippage_bps": 9.45
+          "eth_out": 871.154666,
+          "effective_price_eth_per_steth": 0.999031,
+          "discount_plus_slippage_bps": 9.69
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 996.13496,
-          "effective_price_eth_per_steth": 0.998131,
-          "discount_plus_slippage_bps": 18.69
+          "eth_out": 829.685606,
+          "effective_price_eth_per_steth": 0.951474,
+          "discount_plus_slippage_bps": 485.26
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.091513,
-          "discount_plus_slippage_bps": 9084.87
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.104755,
+          "discount_plus_slippage_bps": 8952.45
+        }
+      }
+    },
+    {
+      "input_steth": 952,
+      "equivalent_wsteth": 759.881341,
+      "venues": {
+        "curve_legacy_steth_eth": {
+          "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
+          "available": true,
+          "eth_out": 951.010704,
+          "effective_price_eth_per_steth": 0.998961,
+          "discount_plus_slippage_bps": 10.39
+        },
+        "curve_ng_steth_eth": {
+          "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
+          "available": true,
+          "eth_out": 950.160247,
+          "effective_price_eth_per_steth": 0.998067,
+          "discount_plus_slippage_bps": 19.33
+        },
+        "fluid_wsteth_eth": {
+          "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
+          "available": true,
+          "eth_out": 951.075524,
+          "effective_price_eth_per_steth": 0.999029,
+          "discount_plus_slippage_bps": 9.71
+        },
+        "univ3_wsteth_weth_1bp": {
+          "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
+          "available": true,
+          "eth_out": 829.846642,
+          "effective_price_eth_per_steth": 0.871688,
+          "discount_plus_slippage_bps": 1283.12
+        },
+        "univ3_wsteth_weth_5bp": {
+          "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
+          "available": true,
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.095952,
+          "discount_plus_slippage_bps": 9040.48
         }
       }
     },
@@ -586,119 +668,37 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 998.96892,
-          "effective_price_eth_per_steth": 0.998969,
-          "discount_plus_slippage_bps": 10.31
+          "eth_out": 998.955108,
+          "effective_price_eth_per_steth": 0.998955,
+          "discount_plus_slippage_bps": 10.45
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 997.9232,
-          "effective_price_eth_per_steth": 0.997923,
-          "discount_plus_slippage_bps": 20.77
+          "eth_out": 997.961713,
+          "effective_price_eth_per_steth": 0.997962,
+          "discount_plus_slippage_bps": 20.38
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 999.055181,
-          "effective_price_eth_per_steth": 0.999055,
-          "discount_plus_slippage_bps": 9.45
+          "eth_out": 999.027911,
+          "effective_price_eth_per_steth": 0.999028,
+          "discount_plus_slippage_bps": 9.72
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 998.124222,
-          "effective_price_eth_per_steth": 0.998124,
-          "discount_plus_slippage_bps": 18.76
+          "eth_out": 829.869904,
+          "effective_price_eth_per_steth": 0.82987,
+          "discount_plus_slippage_bps": 1701.3
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.09133,
-          "discount_plus_slippage_bps": 9086.7
-        }
-      }
-    },
-    {
-      "input_steth": 1050,
-      "equivalent_wsteth": 838.10442,
-      "venues": {
-        "curve_legacy_steth_eth": {
-          "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
-          "available": true,
-          "eth_out": 1048.91115,
-          "effective_price_eth_per_steth": 0.998963,
-          "discount_plus_slippage_bps": 10.37
-        },
-        "curve_ng_steth_eth": {
-          "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
-          "available": true,
-          "eth_out": 1047.686796,
-          "effective_price_eth_per_steth": 0.997797,
-          "discount_plus_slippage_bps": 22.03
-        },
-        "fluid_wsteth_eth": {
-          "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
-          "available": true,
-          "eth_out": 1049.006845,
-          "effective_price_eth_per_steth": 0.999054,
-          "discount_plus_slippage_bps": 9.46
-        },
-        "univ3_wsteth_weth_1bp": {
-          "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
-          "available": true,
-          "eth_out": 1046.251769,
-          "effective_price_eth_per_steth": 0.99643,
-          "discount_plus_slippage_bps": 35.7
-        },
-        "univ3_wsteth_weth_5bp": {
-          "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
-          "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.086981,
-          "discount_plus_slippage_bps": 9130.19
-        }
-      }
-    },
-    {
-      "input_steth": 1103,
-      "equivalent_wsteth": 880.408739,
-      "venues": {
-        "curve_legacy_steth_eth": {
-          "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
-          "available": true,
-          "eth_out": 1101.849216,
-          "effective_price_eth_per_steth": 0.998957,
-          "discount_plus_slippage_bps": 10.43
-        },
-        "curve_ng_steth_eth": {
-          "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
-          "available": true,
-          "eth_out": 1100.403712,
-          "effective_price_eth_per_steth": 0.997646,
-          "discount_plus_slippage_bps": 23.54
-        },
-        "fluid_wsteth_eth": {
-          "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
-          "available": true,
-          "eth_out": 1101.955495,
-          "effective_price_eth_per_steth": 0.999053,
-          "discount_plus_slippage_bps": 9.47
-        },
-        "univ3_wsteth_weth_1bp": {
-          "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
-          "available": true,
-          "eth_out": 1049.062451,
-          "effective_price_eth_per_steth": 0.951099,
-          "discount_plus_slippage_bps": 489.01
-        },
-        "univ3_wsteth_weth_5bp": {
-          "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
-          "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.082801,
-          "discount_plus_slippage_bps": 9171.99
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.091346,
+          "discount_plus_slippage_bps": 9086.54
         }
       }
     },
@@ -709,201 +709,201 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 1498.361584,
-          "effective_price_eth_per_steth": 0.998908,
-          "discount_plus_slippage_bps": 10.92
+          "eth_out": 1498.339674,
+          "effective_price_eth_per_steth": 0.998893,
+          "discount_plus_slippage_bps": 11.07
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1492.940056,
-          "effective_price_eth_per_steth": 0.995293,
-          "discount_plus_slippage_bps": 47.07
+          "eth_out": 1493.166817,
+          "effective_price_eth_per_steth": 0.995445,
+          "discount_plus_slippage_bps": 45.55
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 1498.567127,
-          "effective_price_eth_per_steth": 0.999045,
-          "discount_plus_slippage_bps": 9.55
+          "eth_out": 1498.526223,
+          "effective_price_eth_per_steth": 0.999017,
+          "discount_plus_slippage_bps": 9.83
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.230795,
-          "effective_price_eth_per_steth": 0.699487,
-          "discount_plus_slippage_bps": 3005.13
+          "eth_out": 829.913609,
+          "effective_price_eth_per_steth": 0.553276,
+          "discount_plus_slippage_bps": 4467.24
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.060886,
-          "discount_plus_slippage_bps": 9391.14
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.060898,
+          "discount_plus_slippage_bps": 9391.02
         }
       }
     },
     {
-      "input_steth": 1610,
-      "equivalent_wsteth": 1285.093444,
+      "input_steth": 1619,
+      "equivalent_wsteth": 1292.277197,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 1608.218748,
-          "effective_price_eth_per_steth": 0.998894,
-          "discount_plus_slippage_bps": 11.06
+          "eth_out": 1617.182928,
+          "effective_price_eth_per_steth": 0.998878,
+          "discount_plus_slippage_bps": 11.22
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1599.663262,
-          "effective_price_eth_per_steth": 0.99358,
-          "discount_plus_slippage_bps": 64.2
+          "eth_out": 1608.734401,
+          "effective_price_eth_per_steth": 0.993659,
+          "discount_plus_slippage_bps": 63.41
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 1608.458356,
-          "effective_price_eth_per_steth": 0.999042,
-          "discount_plus_slippage_bps": 9.58
+          "eth_out": 1617.405285,
+          "effective_price_eth_per_steth": 0.999015,
+          "discount_plus_slippage_bps": 9.85
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.235117,
-          "effective_price_eth_per_steth": 0.651699,
-          "discount_plus_slippage_bps": 3483.01
+          "eth_out": 829.915836,
+          "effective_price_eth_per_steth": 0.51261,
+          "discount_plus_slippage_bps": 4873.9
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.056726,
-          "discount_plus_slippage_bps": 9432.74
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.056421,
+          "discount_plus_slippage_bps": 9435.79
         }
       }
     },
     {
-      "input_steth": 1799,
-      "equivalent_wsteth": 1435.95224,
+      "input_steth": 1809,
+      "equivalent_wsteth": 1443.934187,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 1796.965068,
-          "effective_price_eth_per_steth": 0.998869,
-          "discount_plus_slippage_bps": 11.31
+          "eth_out": 1806.923939,
+          "effective_price_eth_per_steth": 0.998852,
+          "discount_plus_slippage_bps": 11.48
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1771.405591,
-          "effective_price_eth_per_steth": 0.984661,
-          "discount_plus_slippage_bps": 153.39
+          "eth_out": 1781.595995,
+          "effective_price_eth_per_steth": 0.984851,
+          "discount_plus_slippage_bps": 151.49
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 1797.270289,
-          "effective_price_eth_per_steth": 0.999039,
-          "discount_plus_slippage_bps": 9.61
+          "eth_out": 1807.210966,
+          "effective_price_eth_per_steth": 0.999011,
+          "discount_plus_slippage_bps": 9.89
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.239574,
-          "effective_price_eth_per_steth": 0.583235,
-          "discount_plus_slippage_bps": 4167.65
+          "eth_out": 829.918267,
+          "effective_price_eth_per_steth": 0.458772,
+          "discount_plus_slippage_bps": 5412.28
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.050767,
-          "discount_plus_slippage_bps": 9492.33
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.050496,
+          "discount_plus_slippage_bps": 9495.04
         }
       }
     },
     {
-      "input_steth": 1894,
-      "equivalent_wsteth": 1511.780735,
+      "input_steth": 1905,
+      "equivalent_wsteth": 1520.560877,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 1891.833486,
-          "effective_price_eth_per_steth": 0.998856,
-          "discount_plus_slippage_bps": 11.44
+          "eth_out": 1902.788867,
+          "effective_price_eth_per_steth": 0.998839,
+          "discount_plus_slippage_bps": 11.61
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1834.762393,
-          "effective_price_eth_per_steth": 0.968724,
-          "discount_plus_slippage_bps": 312.76
+          "eth_out": 1845.771363,
+          "effective_price_eth_per_steth": 0.968909,
+          "discount_plus_slippage_bps": 310.91
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 1892.175195,
-          "effective_price_eth_per_steth": 0.999037,
-          "discount_plus_slippage_bps": 9.63
+          "eth_out": 1903.112212,
+          "effective_price_eth_per_steth": 0.999009,
+          "discount_plus_slippage_bps": 9.91
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.241059,
-          "effective_price_eth_per_steth": 0.553982,
-          "discount_plus_slippage_bps": 4460.18
+          "eth_out": 829.919168,
+          "effective_price_eth_per_steth": 0.435653,
+          "discount_plus_slippage_bps": 5643.47
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.04822,
-          "discount_plus_slippage_bps": 9517.8
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.047951,
+          "discount_plus_slippage_bps": 9520.49
         }
       }
     },
     {
-      "input_steth": 1988,
-      "equivalent_wsteth": 1586.811036,
+      "input_steth": 2000,
+      "equivalent_wsteth": 1596.389372,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 1985.700523,
-          "effective_price_eth_per_steth": 0.998843,
-          "discount_plus_slippage_bps": 11.57
+          "eth_out": 1997.652328,
+          "effective_price_eth_per_steth": 0.998826,
+          "discount_plus_slippage_bps": 11.74
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1864.97651,
-          "effective_price_eth_per_steth": 0.938117,
-          "discount_plus_slippage_bps": 618.83
+          "eth_out": 1876.184338,
+          "effective_price_eth_per_steth": 0.938092,
+          "discount_plus_slippage_bps": 619.08
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 1986.080731,
-          "effective_price_eth_per_steth": 0.999035,
-          "discount_plus_slippage_bps": 9.65
+          "eth_out": 1998.014107,
+          "effective_price_eth_per_steth": 0.999007,
+          "discount_plus_slippage_bps": 9.93
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.242232,
-          "effective_price_eth_per_steth": 0.527788,
-          "discount_plus_slippage_bps": 4722.12
+          "eth_out": 829.919914,
+          "effective_price_eth_per_steth": 0.41496,
+          "discount_plus_slippage_bps": 5850.4
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.04594,
-          "discount_plus_slippage_bps": 9540.6
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.045673,
+          "discount_plus_slippage_bps": 9543.27
         }
       }
     },
@@ -914,37 +914,37 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 2496.925057,
-          "effective_price_eth_per_steth": 0.99877,
-          "discount_plus_slippage_bps": 12.3
+          "eth_out": 2496.883703,
+          "effective_price_eth_per_steth": 0.998753,
+          "discount_plus_slippage_bps": 12.47
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1888.038615,
-          "effective_price_eth_per_steth": 0.755215,
-          "discount_plus_slippage_bps": 2447.85
+          "eth_out": 1898.959973,
+          "effective_price_eth_per_steth": 0.759584,
+          "discount_plus_slippage_bps": 2404.16
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 2497.559736,
-          "effective_price_eth_per_steth": 0.999024,
-          "discount_plus_slippage_bps": 9.76
+          "eth_out": 2497.491564,
+          "effective_price_eth_per_steth": 0.998997,
+          "discount_plus_slippage_bps": 10.03
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.245949,
-          "effective_price_eth_per_steth": 0.419698,
-          "discount_plus_slippage_bps": 5803.02
+          "eth_out": 829.922441,
+          "effective_price_eth_per_steth": 0.331969,
+          "discount_plus_slippage_bps": 6680.31
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.036532,
-          "discount_plus_slippage_bps": 9634.68
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.036539,
+          "discount_plus_slippage_bps": 9634.61
         }
       }
     },
@@ -955,98 +955,98 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 4991.441695,
-          "effective_price_eth_per_steth": 0.998288,
-          "discount_plus_slippage_bps": 17.12
+          "eth_out": 4991.317867,
+          "effective_price_eth_per_steth": 0.998264,
+          "discount_plus_slippage_bps": 17.36
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1892.648914,
-          "effective_price_eth_per_steth": 0.37853,
-          "discount_plus_slippage_bps": 6214.7
+          "eth_out": 1903.672856,
+          "effective_price_eth_per_steth": 0.380735,
+          "discount_plus_slippage_bps": 6192.65
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 4994.858773,
-          "effective_price_eth_per_steth": 0.998972,
-          "discount_plus_slippage_bps": 10.28
+          "eth_out": 4994.72244,
+          "effective_price_eth_per_steth": 0.998944,
+          "discount_plus_slippage_bps": 10.56
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.250255,
-          "effective_price_eth_per_steth": 0.20985,
-          "discount_plus_slippage_bps": 7901.5
+          "eth_out": 829.925982,
+          "effective_price_eth_per_steth": 0.165985,
+          "discount_plus_slippage_bps": 8340.15
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.018266,
-          "discount_plus_slippage_bps": 9817.34
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.018269,
+          "discount_plus_slippage_bps": 9817.31
         }
       }
     },
     {
-      "input_steth": 5188,
-      "equivalent_wsteth": 4141.034031,
+      "input_steth": 5876,
+      "equivalent_wsteth": 4690.191975,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 5178.870349,
-          "effective_price_eth_per_steth": 0.99824,
-          "discount_plus_slippage_bps": 17.6
+          "eth_out": 5864.326166,
+          "effective_price_eth_per_steth": 0.998013,
+          "discount_plus_slippage_bps": 19.87
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1892.708283,
-          "effective_price_eth_per_steth": 0.364824,
-          "discount_plus_slippage_bps": 6351.76
+          "eth_out": 1903.899758,
+          "effective_price_eth_per_steth": 0.324013,
+          "discount_plus_slippage_bps": 6759.87
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
           "available": true,
-          "eth_out": 5182.645122,
-          "effective_price_eth_per_steth": 0.998968,
-          "discount_plus_slippage_bps": 10.32
+          "eth_out": 5869.690471,
+          "effective_price_eth_per_steth": 0.998926,
+          "discount_plus_slippage_bps": 10.74
         },
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.250368,
-          "effective_price_eth_per_steth": 0.202246,
-          "discount_plus_slippage_bps": 7977.54
+          "eth_out": 829.926392,
+          "effective_price_eth_per_steth": 0.14124,
+          "discount_plus_slippage_bps": 8587.6
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.017604,
-          "discount_plus_slippage_bps": 9823.96
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.015546,
+          "discount_plus_slippage_bps": 9844.54
         }
       }
     },
     {
-      "input_steth": 5189,
-      "equivalent_wsteth": 4141.832225,
+      "input_steth": 5877,
+      "equivalent_wsteth": 4690.990169,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 5179.867231,
-          "effective_price_eth_per_steth": 0.99824,
-          "discount_plus_slippage_bps": 17.6
+          "eth_out": 5865.322296,
+          "effective_price_eth_per_steth": 0.998013,
+          "discount_plus_slippage_bps": 19.87
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1892.708579,
-          "effective_price_eth_per_steth": 0.364754,
-          "discount_plus_slippage_bps": 6352.46
+          "eth_out": 1903.899955,
+          "effective_price_eth_per_steth": 0.323958,
+          "discount_plus_slippage_bps": 6760.42
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
@@ -1058,36 +1058,36 @@
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.250369,
-          "effective_price_eth_per_steth": 0.202207,
-          "discount_plus_slippage_bps": 7977.93
+          "eth_out": 829.926393,
+          "effective_price_eth_per_steth": 0.141216,
+          "discount_plus_slippage_bps": 8587.84
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.017601,
-          "discount_plus_slippage_bps": 9823.99
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.015543,
+          "discount_plus_slippage_bps": 9844.57
         }
       }
     },
     {
-      "input_steth": 6383,
-      "equivalent_wsteth": 5094.87668,
+      "input_steth": 6353,
+      "equivalent_wsteth": 5070.93084,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 6369.416607,
-          "effective_price_eth_per_steth": 0.997872,
-          "discount_plus_slippage_bps": 21.28
+          "eth_out": 6339.337714,
+          "effective_price_eth_per_steth": 0.997849,
+          "discount_plus_slippage_bps": 21.51
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1892.961262,
-          "effective_price_eth_per_steth": 0.296563,
-          "discount_plus_slippage_bps": 7034.37
+          "eth_out": 1903.982707,
+          "effective_price_eth_per_steth": 0.299698,
+          "discount_plus_slippage_bps": 7003.02
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
@@ -1099,16 +1099,16 @@
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.250902,
-          "effective_price_eth_per_steth": 0.164382,
-          "discount_plus_slippage_bps": 8356.18
+          "eth_out": 829.926561,
+          "effective_price_eth_per_steth": 0.130635,
+          "discount_plus_slippage_bps": 8693.65
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.014308,
-          "discount_plus_slippage_bps": 9856.92
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.014378,
+          "discount_plus_slippage_bps": 9856.22
         }
       }
     },
@@ -1119,16 +1119,16 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 9949.589414,
-          "effective_price_eth_per_steth": 0.994959,
-          "discount_plus_slippage_bps": 50.41
+          "eth_out": 9948.237731,
+          "effective_price_eth_per_steth": 0.994824,
+          "discount_plus_slippage_bps": 51.76
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1893.240849,
-          "effective_price_eth_per_steth": 0.189324,
-          "discount_plus_slippage_bps": 8106.76
+          "eth_out": 1904.268097,
+          "effective_price_eth_per_steth": 0.190427,
+          "discount_plus_slippage_bps": 8095.73
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
@@ -1140,36 +1140,36 @@
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.251649,
-          "effective_price_eth_per_steth": 0.104925,
-          "discount_plus_slippage_bps": 8950.75
+          "eth_out": 829.927271,
+          "effective_price_eth_per_steth": 0.082993,
+          "discount_plus_slippage_bps": 9170.07
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.009133,
-          "discount_plus_slippage_bps": 9908.67
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.009135,
+          "discount_plus_slippage_bps": 9908.65
         }
       }
     },
     {
-      "input_steth": 10852,
-      "equivalent_wsteth": 8662.008732,
+      "input_steth": 10801,
+      "equivalent_wsteth": 8621.300803,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 10774.223285,
-          "effective_price_eth_per_steth": 0.992833,
-          "discount_plus_slippage_bps": 71.67
+          "eth_out": 10722.867825,
+          "effective_price_eth_per_steth": 0.992766,
+          "discount_plus_slippage_bps": 72.34
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1893.269859,
-          "effective_price_eth_per_steth": 0.174463,
-          "discount_plus_slippage_bps": 8255.37
+          "eth_out": 1904.295644,
+          "effective_price_eth_per_steth": 0.176307,
+          "discount_plus_slippage_bps": 8236.93
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
@@ -1181,36 +1181,36 @@
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.251744,
-          "effective_price_eth_per_steth": 0.096687,
-          "discount_plus_slippage_bps": 9033.13
+          "eth_out": 829.927357,
+          "effective_price_eth_per_steth": 0.076838,
+          "discount_plus_slippage_bps": 9231.62
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.008416,
-          "discount_plus_slippage_bps": 9915.84
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.008457,
+          "discount_plus_slippage_bps": 9915.43
         }
       }
     },
     {
-      "input_steth": 12129,
-      "equivalent_wsteth": 9681.303346,
+      "input_steth": 12071,
+      "equivalent_wsteth": 9635.008054,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 11923.936091,
-          "effective_price_eth_per_steth": 0.983093,
-          "discount_plus_slippage_bps": 169.07
+          "eth_out": 11865.548869,
+          "effective_price_eth_per_steth": 0.98298,
+          "discount_plus_slippage_bps": 170.2
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1893.302649,
-          "effective_price_eth_per_steth": 0.156097,
-          "discount_plus_slippage_bps": 8439.03
+          "eth_out": 1904.328804,
+          "effective_price_eth_per_steth": 0.157761,
+          "discount_plus_slippage_bps": 8422.39
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
@@ -1222,36 +1222,36 @@
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.25186,
-          "effective_price_eth_per_steth": 0.086508,
-          "discount_plus_slippage_bps": 9134.92
+          "eth_out": 829.927469,
+          "effective_price_eth_per_steth": 0.068754,
+          "discount_plus_slippage_bps": 9312.46
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.00753,
-          "discount_plus_slippage_bps": 9924.7
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.007567,
+          "discount_plus_slippage_bps": 9924.33
         }
       }
     },
     {
-      "input_steth": 12767,
-      "equivalent_wsteth": 10190.551555,
+      "input_steth": 12707,
+      "equivalent_wsteth": 10142.659874,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 12344.112033,
-          "effective_price_eth_per_steth": 0.966876,
-          "discount_plus_slippage_bps": 331.24
+          "eth_out": 12284.09891,
+          "effective_price_eth_per_steth": 0.966719,
+          "discount_plus_slippage_bps": 332.81
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1893.31556,
-          "effective_price_eth_per_steth": 0.148298,
-          "discount_plus_slippage_bps": 8517.02
+          "eth_out": 1904.341888,
+          "effective_price_eth_per_steth": 0.149866,
+          "discount_plus_slippage_bps": 8501.34
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
@@ -1263,36 +1263,36 @@
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.251909,
-          "effective_price_eth_per_steth": 0.082185,
-          "discount_plus_slippage_bps": 9178.15
+          "eth_out": 829.927516,
+          "effective_price_eth_per_steth": 0.065313,
+          "discount_plus_slippage_bps": 9346.87
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.007154,
-          "discount_plus_slippage_bps": 9928.46
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.007189,
+          "discount_plus_slippage_bps": 9928.11
         }
       }
     },
     {
-      "input_steth": 13405,
-      "equivalent_wsteth": 10699.799765,
+      "input_steth": 13342,
+      "equivalent_wsteth": 10649.5135,
       "venues": {
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 12554.529154,
-          "effective_price_eth_per_steth": 0.936556,
-          "discount_plus_slippage_bps": 634.44
+          "eth_out": 12493.876608,
+          "effective_price_eth_per_steth": 0.936432,
+          "discount_plus_slippage_bps": 635.68
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1893.326722,
-          "effective_price_eth_per_steth": 0.14124,
-          "discount_plus_slippage_bps": 8587.6
+          "eth_out": 1904.353178,
+          "effective_price_eth_per_steth": 0.142734,
+          "discount_plus_slippage_bps": 8572.66
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
@@ -1304,16 +1304,16 @@
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.251952,
-          "effective_price_eth_per_steth": 0.078273,
-          "discount_plus_slippage_bps": 9217.27
+          "eth_out": 829.927558,
+          "effective_price_eth_per_steth": 0.062204,
+          "discount_plus_slippage_bps": 9377.96
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.006813,
-          "discount_plus_slippage_bps": 9931.87
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.006847,
+          "discount_plus_slippage_bps": 9931.53
         }
       }
     },
@@ -1324,16 +1324,16 @@
         "curve_legacy_steth_eth": {
           "pool": "0xDC24316b9AE028F1497c275EB9192a3Ea0f67022",
           "available": true,
-          "eth_out": 12754.177399,
-          "effective_price_eth_per_steth": 0.510167,
-          "discount_plus_slippage_bps": 4898.33
+          "eth_out": 12694.167393,
+          "effective_price_eth_per_steth": 0.507767,
+          "discount_plus_slippage_bps": 4922.33
         },
         "curve_ng_steth_eth": {
           "pool": "0x21E27a5E5513D6e65C4f830167390997aA84843a",
           "available": true,
-          "eth_out": 1893.406579,
-          "effective_price_eth_per_steth": 0.075736,
-          "discount_plus_slippage_bps": 9242.64
+          "eth_out": 1904.434222,
+          "effective_price_eth_per_steth": 0.076177,
+          "discount_plus_slippage_bps": 9238.23
         },
         "fluid_wsteth_eth": {
           "pool": "0x0B1a513ee24972DAEf112bC777a5610d4325C9e7",
@@ -1345,16 +1345,16 @@
         "univ3_wsteth_weth_1bp": {
           "pool": "0x109830a1AAaD605BbF02a9dFA7B0B92EC2FB7dAa",
           "available": true,
-          "eth_out": 1049.252338,
-          "effective_price_eth_per_steth": 0.04197,
-          "discount_plus_slippage_bps": 9580.3
+          "eth_out": 829.927938,
+          "effective_price_eth_per_steth": 0.033197,
+          "discount_plus_slippage_bps": 9668.03
         },
         "univ3_wsteth_weth_5bp": {
           "pool": "0xD340B57AAcDD10F96FC1CF10e15921936F41E29c",
           "available": true,
-          "eth_out": 91.329538,
-          "effective_price_eth_per_steth": 0.003653,
-          "discount_plus_slippage_bps": 9963.47
+          "eth_out": 91.346363,
+          "effective_price_eth_per_steth": 0.003654,
+          "discount_plus_slippage_bps": 9963.46
         }
       }
     }
@@ -1660,8 +1660,8 @@
       "onchain_report_total_value_eth": 198.787944,
       "onchain_report_inout_delta_eth": 196.86481,
       "oracle_lag_seconds": 0,
-      "report_age_seconds": 6288,
-      "staleness_seconds": 6288,
+      "report_age_seconds": 39252,
+      "staleness_seconds": 39252,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -1758,8 +1758,8 @@
       "onchain_report_total_value_eth": 34.710618,
       "onchain_report_inout_delta_eth": -1036.469585,
       "oracle_lag_seconds": 6825600,
-      "report_age_seconds": 6831888,
-      "staleness_seconds": 6831888,
+      "report_age_seconds": 6864852,
+      "staleness_seconds": 6864852,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -1855,8 +1855,8 @@
       "onchain_report_total_value_eth": 5857.758384,
       "onchain_report_inout_delta_eth": 4673.691447,
       "oracle_lag_seconds": 2419200,
-      "report_age_seconds": 2425488,
-      "staleness_seconds": 2425488,
+      "report_age_seconds": 2458452,
+      "staleness_seconds": 2458452,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -1952,8 +1952,8 @@
       "onchain_report_total_value_eth": 35.108956,
       "onchain_report_inout_delta_eth": 2.669211,
       "oracle_lag_seconds": 10540800,
-      "report_age_seconds": 10547088,
-      "staleness_seconds": 10547088,
+      "report_age_seconds": 10580052,
+      "staleness_seconds": 10580052,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -2049,8 +2049,8 @@
       "onchain_report_total_value_eth": 1.0,
       "onchain_report_inout_delta_eth": 1.0,
       "oracle_lag_seconds": 23155200,
-      "report_age_seconds": 23161488,
-      "staleness_seconds": 23161488,
+      "report_age_seconds": 23194452,
+      "staleness_seconds": 23194452,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -2146,8 +2146,8 @@
       "onchain_report_total_value_eth": 1.0,
       "onchain_report_inout_delta_eth": 1.0,
       "oracle_lag_seconds": 22982400,
-      "report_age_seconds": 22988688,
-      "staleness_seconds": 22988688,
+      "report_age_seconds": 23021652,
+      "staleness_seconds": 23021652,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -2244,8 +2244,8 @@
       "onchain_report_total_value_eth": 436.648041,
       "onchain_report_inout_delta_eth": 436.648041,
       "oracle_lag_seconds": 23068800,
-      "report_age_seconds": 23075088,
-      "staleness_seconds": 23075088,
+      "report_age_seconds": 23108052,
+      "staleness_seconds": 23108052,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -2342,8 +2342,8 @@
       "onchain_report_total_value_eth": 1.0,
       "onchain_report_inout_delta_eth": 1.0,
       "oracle_lag_seconds": 27820800,
-      "report_age_seconds": 27827088,
-      "staleness_seconds": 27827088,
+      "report_age_seconds": 27860052,
+      "staleness_seconds": 27860052,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -2440,8 +2440,8 @@
       "onchain_report_total_value_eth": 1.0,
       "onchain_report_inout_delta_eth": 1.0,
       "oracle_lag_seconds": 24192000,
-      "report_age_seconds": 24198288,
-      "staleness_seconds": 24198288,
+      "report_age_seconds": 24231252,
+      "staleness_seconds": 24231252,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -2538,8 +2538,8 @@
       "onchain_report_total_value_eth": 1.003489,
       "onchain_report_inout_delta_eth": 1.003489,
       "oracle_lag_seconds": 172800,
-      "report_age_seconds": 179088,
-      "staleness_seconds": 179088,
+      "report_age_seconds": 212052,
+      "staleness_seconds": 212052,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -2636,8 +2636,8 @@
       "onchain_report_total_value_eth": 1.002996,
       "onchain_report_inout_delta_eth": 0.999996,
       "oracle_lag_seconds": 11750400,
-      "report_age_seconds": 11756688,
-      "staleness_seconds": 11756688,
+      "report_age_seconds": 11789652,
+      "staleness_seconds": 11789652,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -2734,8 +2734,8 @@
       "onchain_report_total_value_eth": 1.0,
       "onchain_report_inout_delta_eth": 1.0,
       "oracle_lag_seconds": 10749588,
-      "report_age_seconds": 10755876,
-      "staleness_seconds": 10755876,
+      "report_age_seconds": 10788840,
+      "staleness_seconds": 10788840,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -2832,8 +2832,8 @@
       "onchain_report_total_value_eth": 34.01,
       "onchain_report_inout_delta_eth": 34.01,
       "oracle_lag_seconds": 259200,
-      "report_age_seconds": 265488,
-      "staleness_seconds": 265488,
+      "report_age_seconds": 298452,
+      "staleness_seconds": 298452,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -2930,8 +2930,8 @@
       "onchain_report_total_value_eth": 62.117021,
       "onchain_report_inout_delta_eth": 61.88968,
       "oracle_lag_seconds": 3628800,
-      "report_age_seconds": 3635088,
-      "staleness_seconds": 3635088,
+      "report_age_seconds": 3668052,
+      "staleness_seconds": 3668052,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -3028,8 +3028,8 @@
       "onchain_report_total_value_eth": 9645.138298,
       "onchain_report_inout_delta_eth": 8999.74396,
       "oracle_lag_seconds": 0,
-      "report_age_seconds": 6288,
-      "staleness_seconds": 6288,
+      "report_age_seconds": 39252,
+      "staleness_seconds": 39252,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -3126,8 +3126,8 @@
       "onchain_report_total_value_eth": 1.0,
       "onchain_report_inout_delta_eth": 1.0,
       "oracle_lag_seconds": 5961600,
-      "report_age_seconds": 5967888,
-      "staleness_seconds": 5967888,
+      "report_age_seconds": 6000852,
+      "staleness_seconds": 6000852,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -3223,8 +3223,8 @@
       "onchain_report_total_value_eth": 59.303855,
       "onchain_report_inout_delta_eth": 26.9,
       "oracle_lag_seconds": 1123200,
-      "report_age_seconds": 1129488,
-      "staleness_seconds": 1129488,
+      "report_age_seconds": 1162452,
+      "staleness_seconds": 1162452,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -3321,8 +3321,8 @@
       "onchain_report_total_value_eth": 17.228497,
       "onchain_report_inout_delta_eth": -14.8,
       "oracle_lag_seconds": 10886400,
-      "report_age_seconds": 10892688,
-      "staleness_seconds": 10892688,
+      "report_age_seconds": 10925652,
+      "staleness_seconds": 10925652,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -3418,8 +3418,8 @@
       "onchain_report_total_value_eth": 1.0,
       "onchain_report_inout_delta_eth": 1.0,
       "oracle_lag_seconds": 19796856,
-      "report_age_seconds": 19803144,
-      "staleness_seconds": 19803144,
+      "report_age_seconds": 19836108,
+      "staleness_seconds": 19836108,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -3516,8 +3516,8 @@
       "onchain_report_total_value_eth": 113.770563,
       "onchain_report_inout_delta_eth": 81.27721,
       "oracle_lag_seconds": 345600,
-      "report_age_seconds": 351888,
-      "staleness_seconds": 351888,
+      "report_age_seconds": 384852,
+      "staleness_seconds": 384852,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -3613,8 +3613,8 @@
       "onchain_report_total_value_eth": 110.13,
       "onchain_report_inout_delta_eth": 110.13,
       "oracle_lag_seconds": 15552000,
-      "report_age_seconds": 15558288,
-      "staleness_seconds": 15558288,
+      "report_age_seconds": 15591252,
+      "staleness_seconds": 15591252,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -3710,8 +3710,8 @@
       "onchain_report_total_value_eth": 322.322567,
       "onchain_report_inout_delta_eth": 1.00003,
       "oracle_lag_seconds": 1814400,
-      "report_age_seconds": 1820688,
-      "staleness_seconds": 1820688,
+      "report_age_seconds": 1853652,
+      "staleness_seconds": 1853652,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -3808,8 +3808,8 @@
       "onchain_report_total_value_eth": 181.996718,
       "onchain_report_inout_delta_eth": 181.259041,
       "oracle_lag_seconds": 0,
-      "report_age_seconds": 6288,
-      "staleness_seconds": 6288,
+      "report_age_seconds": 39252,
+      "staleness_seconds": 39252,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
@@ -3906,8 +3906,8 @@
       "onchain_report_total_value_eth": 32.0,
       "onchain_report_inout_delta_eth": 32.0,
       "oracle_lag_seconds": 518400,
-      "report_age_seconds": 524688,
-      "staleness_seconds": 524688,
+      "report_age_seconds": 557652,
+      "staleness_seconds": 557652,
       "ipfs_leaf": {
         "in_latest_tree": true,
         "merkle_verified": true,
