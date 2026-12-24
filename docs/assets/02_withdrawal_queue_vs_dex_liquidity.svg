@@ -1,30 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 415" width="960" height="415" font-family="Inter,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
 <rect width="100%" height="100%" fill="#0b1020" rx="14"/>
-<text x="32" y="40" fill="#f8fafc" font-size="18.5" font-weight="700">Lido stETH Exit Backlog vs. Instant On-Chain Liquidity &amp; Buffers (Block 26696190)</text>
-<text x="32" y="64" fill="#94a3b8" font-size="12.5">Queue-to-Buffer: 11771.0x · Usable &lt;50 bps DEX exit: 19,152 stETH · Fluid cap: 5,876 stETH-equiv</text>
+<text x="32" y="40" fill="#f8fafc" font-size="18.5" font-weight="700">Lido stETH Exit Backlog vs. Instant On-Chain Liquidity &amp; Buffers (Block 26698308)</text>
+<text x="32" y="64" fill="#94a3b8" font-size="12.5">Queue-to-Buffer: 2670.0x · Usable &lt;50 bps DEX exit: 18,006 stETH · Fluid cap: 5,119 stETH-equiv</text>
 <text x="32" y="116" fill="#e2e8f0" font-size="13" font-weight="600">Unfinalized WithdrawalQueue</text>
-<text x="32" y="133" fill="#64748b" font-size="11">1072 pending reqs</text>
+<text x="32" y="133" fill="#64748b" font-size="11">1078 pending reqs</text>
 <rect x="300" y="102" width="460" height="25" fill="#1e293b" rx="5"/>
 <rect x="300" y="102" width="410" height="25" fill="#ef4444" rx="5"/>
-<text x="776" y="119" fill="#f8fafc" font-size="12" font-weight="600">282,593.1 stETH</text>
+<text x="776" y="119" fill="#f8fafc" font-size="12" font-weight="600">282,616.0 stETH</text>
 <text x="32" y="174" fill="#e2e8f0" font-size="13" font-weight="600">Claimable Locked Queue ETH</text>
 <text x="32" y="191" fill="#64748b" font-size="11">Already finalized, unclaimed</text>
 <rect x="300" y="160" width="460" height="25" fill="#1e293b" rx="5"/>
-<rect x="300" y="160" width="47" height="25" fill="#f59e0b" rx="5"/>
-<text x="776" y="177" fill="#f8fafc" font-size="12" font-weight="600">32,749.5 ETH</text>
+<rect x="300" y="160" width="39" height="25" fill="#f59e0b" rx="5"/>
+<text x="776" y="177" fill="#f8fafc" font-size="12" font-weight="600">27,281.7 ETH</text>
 <text x="32" y="232" fill="#e2e8f0" font-size="13" font-weight="600">Usable DEX Exit Depth (&lt;50 bps)</text>
-<text x="32" y="249" fill="#64748b" font-size="11">Raw Curve+UniV3 pool ETH: 15,534 ETH</text>
+<text x="32" y="249" fill="#64748b" font-size="11">Raw Curve+UniV3 pool ETH: 15,283 ETH</text>
 <rect x="300" y="218" width="460" height="25" fill="#1e293b" rx="5"/>
-<rect x="300" y="218" width="27" height="25" fill="#38bdf8" rx="5"/>
-<text x="776" y="235" fill="#f8fafc" font-size="12" font-weight="600">19,152.2 stETH-equiv</text>
+<rect x="300" y="218" width="26" height="25" fill="#38bdf8" rx="5"/>
+<text x="776" y="235" fill="#f8fafc" font-size="12" font-weight="600">18,006.0 stETH-equiv</text>
 <text x="32" y="290" fill="#e2e8f0" font-size="13" font-weight="600">Lido Core Buffered ETH</text>
 <text x="32" y="307" fill="#64748b" font-size="11">Immediate finalization buffer</text>
 <rect x="300" y="276" width="460" height="25" fill="#1e293b" rx="5"/>
 <rect x="300" y="276" width="3" height="25" fill="#10b981" rx="5"/>
-<text x="776" y="293" fill="#f8fafc" font-size="12" font-weight="600">24.0 ETH</text>
+<text x="776" y="293" fill="#f8fafc" font-size="12" font-weight="600">105.9 ETH</text>
 <text x="32" y="348" fill="#e2e8f0" font-size="13" font-weight="600">Fluid DexT1 Single-Swap Cap</text>
 <text x="32" y="365" fill="#64748b" font-size="11">Exact binary-probed per-swap band limit</text>
 <rect x="300" y="334" width="460" height="25" fill="#1e293b" rx="5"/>
-<rect x="300" y="334" width="8" height="25" fill="#a855f7" rx="5"/>
-<text x="776" y="351" fill="#f8fafc" font-size="12" font-weight="600">5,876.0 stETH-equiv</text>
+<rect x="300" y="334" width="7" height="25" fill="#a855f7" rx="5"/>
+<text x="776" y="351" fill="#f8fafc" font-size="12" font-weight="600">5,119.0 stETH-equiv</text>
 </svg>
