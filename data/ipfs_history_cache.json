@@ -478,5 +478,21 @@
     "total_ipfs_value_eth": 16304.8579,
     "total_liability_shares": 4511.949,
     "total_cumulative_lido_fees_eth": 8.951669
+  },
+  "Qmb5n4Ss9cWaWd46XtTvLD8cRpbByY7Um6qoyUFY1YZa65": {
+    "cid": "Qmb5n4Ss9cWaWd46XtTvLD8cRpbByY7Um6qoyUFY1YZa65",
+    "prev_cid": "Qma1GRWrhsGXuqkcANkAw89FusPtf6GQcCeegwqwm1n7Ms",
+    "tree_root": "0x86419434954da82b7e13517d13855c5e03b863806684526f452682043075fcd0",
+    "cid_sha256_verified": true,
+    "timestamp": 1798718411,
+    "date_utc": "2026-12-31",
+    "ref_slot": 15991199,
+    "block_number": 26750121,
+    "vaults_count": 24,
+    "leaves_merkle_verified": 24,
+    "active_minting_vaults": 7,
+    "total_ipfs_value_eth": 16305.3562,
+    "total_liability_shares": 4511.949,
+    "total_cumulative_lido_fees_eth": 8.982381
   }
 }
