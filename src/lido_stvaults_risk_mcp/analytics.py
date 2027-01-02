@@ -425,10 +425,57 @@ def audit_stvaults_history(snap: dict[str, Any]) -> dict[str, Any]:
     span_days = max(1e-6, (newest["timestamp"] - oldest["timestamp"]) / 86400.0) if len(hist) > 1 else 0.0
     tvl_delta_eth = round(newest["total_ipfs_value_eth"] - oldest["total_ipfs_value_eth"], 4)
     shares_delta = round(newest["total_liability_shares"] - oldest["total_liability_shares"], 4)
-    fee_accrued_eth = round(
-        newest["total_cumulative_lido_fees_eth"] - oldest["total_cumulative_lido_fees_eth"], 6
+
+    all_have_per_vault_fees = all(
+        isinstance(f.get("vault_cumulative_lido_fees_wei"), dict) for f in hist
     )
-    daily_fee_rate_eth = round(fee_accrued_eth / span_days, 6) if span_days > 0 else 0.0
+    disconnected_vaults: set[str] = set()
+    connected_vaults: set[str] = set()
+    if len(hist) <= 1:
+        fee_accrued_eth = 0.0
+        daily_fee_rate_eth = 0.0
+        accounting_mode = (
+            "PER_VAULT_PAIRWISE_INTERSECTION"
+            if all_have_per_vault_fees
+            else "LEGACY_FLEET_DELTA_COMPOSITION_GUARDED"
+        )
+    elif all_have_per_vault_fees:
+        accrued_wei = 0
+        for prev_f, curr_f in itertools.pairwise(hist):
+            prev_map = prev_f["vault_cumulative_lido_fees_wei"]
+            curr_map = curr_f["vault_cumulative_lido_fees_wei"]
+            for addr in prev_map.keys() & curr_map.keys():
+                accrued_wei += int(curr_map[addr]) - int(prev_map[addr])
+            disconnected_vaults.update(prev_map.keys() - curr_map.keys())
+            connected_vaults.update(curr_map.keys() - prev_map.keys())
+        fee_accrued_eth = round(accrued_wei / 1e18, 6)
+        daily_fee_rate_eth = round(fee_accrued_eth / span_days, 6) if span_days > 0 else 0.0
+        accounting_mode = "PER_VAULT_PAIRWISE_INTERSECTION"
+    else:
+        accrued_eth_accum = 0.0
+        measured_days = 0.0
+        for prev_f, curr_f in itertools.pairwise(hist):
+            dt_days = max(0.0, (curr_f["timestamp"] - prev_f["timestamp"]) / 86400.0)
+            prev_map = prev_f.get("vault_cumulative_lido_fees_wei")
+            curr_map = curr_f.get("vault_cumulative_lido_fees_wei")
+            if isinstance(prev_map, dict) and isinstance(curr_map, dict):
+                step_wei = sum(
+                    int(curr_map[addr]) - int(prev_map[addr])
+                    for addr in prev_map.keys() & curr_map.keys()
+                )
+                accrued_eth_accum += step_wei / 1e18
+                measured_days += dt_days
+                disconnected_vaults.update(prev_map.keys() - curr_map.keys())
+                connected_vaults.update(curr_map.keys() - prev_map.keys())
+            elif int(curr_f["vaults_count"]) == int(prev_f["vaults_count"]):
+                accrued_eth_accum += float(curr_f["total_cumulative_lido_fees_eth"]) - float(
+                    prev_f["total_cumulative_lido_fees_eth"]
+                )
+                measured_days += dt_days
+        fee_accrued_eth = round(accrued_eth_accum, 6)
+        daily_fee_rate_eth = round(fee_accrued_eth / measured_days, 6) if measured_days > 0 else 0.0
+        accounting_mode = "LEGACY_FLEET_DELTA_COMPOSITION_GUARDED"
+
     annualized_fee_run_rate_eth = round(daily_fee_rate_eth * 365.0, 4)
     total_leaves_verified = sum(int(f["leaves_merkle_verified"]) for f in hist)
 
@@ -439,6 +486,11 @@ def audit_stvaults_history(snap: dict[str, Any]) -> dict[str, Any]:
         if d_eth < max_daily_outflow_eth:
             max_daily_outflow_eth = d_eth
             max_outflow_date = curr_f["date_utc"]
+
+    public_frames = [
+        {k: v for k, v in f.items() if k != "vault_cumulative_lido_fees_wei"}
+        for f in hist
+    ]
 
     return {
         "layer": "VERIFIED_IPFS_MERKLE_HISTORY_CHAIN",
@@ -453,13 +505,16 @@ def audit_stvaults_history(snap: dict[str, Any]) -> dict[str, Any]:
         "tvl_end_eth": newest["total_ipfs_value_eth"],
         "tvl_net_change_eth": tvl_delta_eth,
         "liability_shares_net_change": shares_delta,
+        "fee_accrual_accounting_mode": accounting_mode,
+        "vaults_disconnected_over_window": len(disconnected_vaults),
+        "vaults_connected_over_window": len(connected_vaults),
         "lido_fees_accrued_over_window_eth": fee_accrued_eth,
         "daily_lido_fee_accrual_eth": daily_fee_rate_eth,
         "annualized_lido_fee_run_rate_eth": annualized_fee_run_rate_eth,
         "annualized_lido_fee_run_rate_usd": round(annualized_fee_run_rate_eth * eth_usd, 2),
         "largest_single_frame_tvl_change_eth": max_daily_outflow_eth,
         "largest_single_frame_change_date": max_outflow_date,
-        "frames": hist,
+        "frames": public_frames,
     }
 
 

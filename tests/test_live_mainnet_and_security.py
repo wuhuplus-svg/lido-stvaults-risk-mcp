@@ -40,6 +40,7 @@ from lido_stvaults_risk_mcp.collector import (
     _compute_post_refresh_vault_state_wei,
     _double_cache_get_inout_for_ref_slot,
     _is_evm_revert_error,
+    _is_valid_cached_frame,
     _process_lazy_oracle_total_value,
     _rpc_batch,
     _verify_all_tree_leaves,
@@ -413,14 +414,141 @@ def test_14d_verified_ipfs_merkle_history_chain(live_snapshot: dict) -> None:
     assert hist["total_historical_merkle_leaves_verified"] >= hist["frames_verified"] * 20
     assert hist["daily_lido_fee_accrual_eth"] > 0.0
     frames = hist["frames"]
+    raw_frames = live_snapshot["ipfs_history"]
+    has_per_vault_maps = all(isinstance(f.get("vault_cumulative_lido_fees_wei"), dict) for f in raw_frames)
+    expected_mode = (
+        "PER_VAULT_PAIRWISE_INTERSECTION"
+        if has_per_vault_maps
+        else "LEGACY_FLEET_DELTA_COMPOSITION_GUARDED"
+    )
+    assert hist["fee_accrual_accounting_mode"] == expected_mode
     for prev_f, curr_f in itertools.pairwise(frames):
         assert prev_f.get("cid_sha256_verified") is True
         assert curr_f.get("cid_sha256_verified") is True
         assert curr_f["timestamp"] > prev_f["timestamp"]
         assert curr_f["prev_cid"] == prev_f["cid"]
+        assert "vault_cumulative_lido_fees_wei" not in curr_f
         # H12: monotonic fee check resilient to vault disconnects between frames
         if curr_f["vaults_count"] >= prev_f["vaults_count"]:
             assert curr_f["total_cumulative_lido_fees_eth"] >= prev_f["total_cumulative_lido_fees_eth"] - 1e-6
+    if has_per_vault_maps:
+        for prev_raw, curr_raw in itertools.pairwise(raw_frames):
+            prev_map = prev_raw["vault_cumulative_lido_fees_wei"]
+            curr_map = curr_raw["vault_cumulative_lido_fees_wei"]
+            for addr in prev_map.keys() & curr_map.keys():
+                assert int(curr_map[addr]) >= int(prev_map[addr])
+
+
+def test_history_fee_accrual_resilient_to_vault_disconnect_and_reconnect() -> None:
+    """Mid-window vault disconnect/reconnect must not turn fleet Lido fee accrual negative or inflated."""
+    va = "0x" + "11" * 20
+    vb = "0x" + "22" * 20
+    vc = "0x" + "33" * 20
+    t0 = 1_798_000_000
+    cid0 = _b58_encode(b"\x12\x20" + hashlib.sha256(b"frame0").digest())
+    cid1 = _b58_encode(b"\x12\x20" + hashlib.sha256(b"frame1").digest())
+    cid2 = _b58_encode(b"\x12\x20" + hashlib.sha256(b"frame2").digest())
+    root = "0x" + "ab" * 32
+
+    frames = [
+        {
+            "cid": cid0,
+            "prev_cid": "",
+            "tree_root": root,
+            "cid_sha256_verified": True,
+            "timestamp": t0,
+            "date_utc": "2026-12-22",
+            "ref_slot": 100,
+            "block_number": 200,
+            "vaults_count": 2,
+            "leaves_merkle_verified": 2,
+            "active_minting_vaults": 2,
+            "total_ipfs_value_eth": 1000.0,
+            "total_liability_shares": 200.0,
+            "total_cumulative_lido_fees_eth": 6.0,
+            "vault_cumulative_lido_fees_wei": {va: 1_000_000_000_000_000_000, vb: 5_000_000_000_000_000_000},
+        },
+        {
+            "cid": cid1,
+            "prev_cid": cid0,
+            "tree_root": root,
+            "cid_sha256_verified": True,
+            "timestamp": t0 + 86400,
+            "date_utc": "2026-12-23",
+            "ref_slot": 200,
+            "block_number": 300,
+            "vaults_count": 2,
+            "leaves_merkle_verified": 2,
+            "active_minting_vaults": 2,
+            "total_ipfs_value_eth": 1001.0,
+            "total_liability_shares": 200.0,
+            "total_cumulative_lido_fees_eth": 6.03,
+            "vault_cumulative_lido_fees_wei": {va: 1_020_000_000_000_000_000, vb: 5_010_000_000_000_000_000},
+        },
+        {
+            # Vault B (5.01 ETH historical) disconnects while Vault C (3.00 ETH historical) connects;
+            # raw fleet total drops 6.03 -> 4.04 ETH, yet real incremental accrual over the 2 days is +0.05 ETH.
+            "cid": cid2,
+            "prev_cid": cid1,
+            "tree_root": root,
+            "cid_sha256_verified": True,
+            "timestamp": t0 + 2 * 86400,
+            "date_utc": "2026-12-24",
+            "ref_slot": 300,
+            "block_number": 400,
+            "vaults_count": 2,
+            "leaves_merkle_verified": 2,
+            "active_minting_vaults": 2,
+            "total_ipfs_value_eth": 850.0,
+            "total_liability_shares": 150.0,
+            "total_cumulative_lido_fees_eth": 4.04,
+            "vault_cumulative_lido_fees_wei": {va: 1_040_000_000_000_000_000, vc: 3_000_000_000_000_000_000},
+        },
+    ]
+
+    rep = audit_stvaults_history({"eth_usd_chainlink": 2000.0, "ipfs_history": frames})
+    assert rep["fee_accrual_accounting_mode"] == "PER_VAULT_PAIRWISE_INTERSECTION"
+    assert rep["vaults_disconnected_over_window"] == 1
+    assert rep["vaults_connected_over_window"] == 1
+    assert rep["lido_fees_accrued_over_window_eth"] == pytest.approx(0.05, abs=1e-6)
+    assert rep["daily_lido_fee_accrual_eth"] == pytest.approx(0.025, abs=1e-6)
+    assert rep["annualized_lido_fee_run_rate_eth"] == pytest.approx(9.125, abs=1e-4)
+    assert all("vault_cumulative_lido_fees_wei" not in f for f in rep["frames"])
+
+    # Legacy snapshots lacking per-vault maps still avoid negative accrual on a disconnect boundary
+    legacy_frames = [
+        {k: v for k, v in f.items() if k != "vault_cumulative_lido_fees_wei"}
+        for f in frames
+    ]
+    legacy_frames[2]["vaults_count"] = 1
+    legacy_frames[2]["total_cumulative_lido_fees_eth"] = 1.04
+    legacy_rep = audit_stvaults_history({"eth_usd_chainlink": 2000.0, "ipfs_history": legacy_frames})
+    assert legacy_rep["fee_accrual_accounting_mode"] == "LEGACY_FLEET_DELTA_COMPOSITION_GUARDED"
+    assert legacy_rep["daily_lido_fee_accrual_eth"] == pytest.approx(0.03, abs=1e-6)
+
+    # Cache validator requires valid per-vault map matching vaults_count and total_cumulative_lido_fees_eth
+    valid_frame = copy.deepcopy(frames[0])
+    valid_frame["date_utc"] = "2026-12-22"
+    # Fix date_utc to exact UTC date of t0 for strict validator
+    from datetime import UTC, datetime
+
+    valid_frame["date_utc"] = datetime.fromtimestamp(t0, UTC).strftime("%Y-%m-%d")
+    assert _is_valid_cached_frame(valid_frame, cid0, t0 + 86400) is True
+
+    missing_map = copy.deepcopy(valid_frame)
+    del missing_map["vault_cumulative_lido_fees_wei"]
+    assert _is_valid_cached_frame(missing_map, cid0, t0 + 86400) is False
+
+    bad_sum = copy.deepcopy(valid_frame)
+    bad_sum["vault_cumulative_lido_fees_wei"][va] = 0
+    assert _is_valid_cached_frame(bad_sum, cid0, t0 + 86400) is False
+
+    bad_key = copy.deepcopy(valid_frame)
+    bad_key["vault_cumulative_lido_fees_wei"] = {
+        va.upper(): 1_000_000_000_000_000_000,
+        vb: 5_000_000_000_000_000_000,
+    }
+    assert _is_valid_cached_frame(bad_key, cid0, t0 + 86400) is False
 
 
 def test_c3_h3_m2_safe_tx_builder_and_offline_proof_guards(live_snapshot: dict) -> None:

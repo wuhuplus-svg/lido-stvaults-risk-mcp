@@ -559,7 +559,7 @@ def _fetch_ipfs_tree_doc(cid: str, expected_root: str | None = None) -> tuple[di
 
 
 def _is_valid_cached_frame(cached: Any, expected_cid: str, newer_timestamp: int) -> bool:
-    """Strictly validate all 14 required fields of a cached historical IPFS Merkle frame."""
+    """Strictly validate all 15 required fields of a cached historical IPFS Merkle frame."""
     if not isinstance(cached, dict) or cached.get("cid") != expected_cid:
         return False
     if cached.get("cid_sha256_verified") is not True:
@@ -579,6 +579,7 @@ def _is_valid_cached_frame(cached: Any, expected_cid: str, newer_timestamp: int)
         "total_ipfs_value_eth",
         "total_liability_shares",
         "total_cumulative_lido_fees_eth",
+        "vault_cumulative_lido_fees_wei",
     )
     if any(k not in cached for k in required_keys):
         return False
@@ -626,6 +627,19 @@ def _is_valid_cached_frame(cached: Any, expected_cid: str, newer_timestamp: int)
                 return False
             if not math.isfinite(float(fval)) or float(fval) < 0.0:
                 return False
+
+        vault_fees = cached["vault_cumulative_lido_fees_wei"]
+        if not isinstance(vault_fees, dict) or len(vault_fees) != vc:
+            return False
+        sum_fees_wei = 0
+        for v_addr, v_fee in vault_fees.items():
+            if not isinstance(v_addr, str) or ("0x" + parse_address_bytes(v_addr).hex()) != v_addr:
+                return False
+            if isinstance(v_fee, bool) or not isinstance(v_fee, int) or v_fee < 0:
+                return False
+            sum_fees_wei += v_fee
+        if abs(round(sum_fees_wei / 1e18, 6) - float(cached["total_cumulative_lido_fees_eth"])) > 1e-6:
+            return False
     except (ValueError, TypeError, OverflowError):
         return False
     return True
@@ -660,6 +674,10 @@ def _collect_verified_ipfs_history(
         tot_fees_wei = sum(x["ipfs_cumulative_lido_fees_wei"] for x in leaves.values())
         tot_liab_sh_wei = sum(x["ipfs_liability_shares_wei"] for x in leaves.values())
         minting_cnt = sum(1 for x in leaves.values() if x["ipfs_liability_shares_wei"] > 0)
+        vault_fees_wei = {
+            addr: int(leaf["ipfs_cumulative_lido_fees_wei"])
+            for addr, leaf in sorted(leaves.items())
+        }
         return {
             "cid": cid,
             "prev_cid": prev_safe,
@@ -675,6 +693,7 @@ def _collect_verified_ipfs_history(
             "total_ipfs_value_eth": round(tot_val_wei / 1e18, 4),
             "total_liability_shares": round(tot_liab_sh_wei / 1e18, 4),
             "total_cumulative_lido_fees_eth": round(tot_fees_wei / 1e18, 6),
+            "vault_cumulative_lido_fees_wei": vault_fees_wei,
         }
 
     frames: list[dict[str, Any]] = []
